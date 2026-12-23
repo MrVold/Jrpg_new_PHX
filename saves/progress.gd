@@ -1,0 +1,157 @@
+extends RefCounted
+
+const ISLAND := preload("res://world/island_catalog.gd")
+const SITES := preload("res://world/points_of_interest.gd")
+const DEPTHS := preload("res://dungeons/dungeon.gd")
+const ITEMS := preload("res://loot/loot_catalog.gd")
+const MONSTER := preload("res://enemies/enemy.gd")
+const DROP := preload("res://loot/drop.gd")
+const HERO := preload("res://player/player.gd")
+const LEVELS := preload("res://player/progression.gd")
+const QUESTS := preload("res://village/quests.gd")
+const VERSION := 2
+
+static func _area(parent: Node) -> Dictionary:
+	var mobs := []
+	var drops := []
+	for child in parent.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if child is MONSTER and child.health > 0:
+			mobs.append([child.species, child.position, child.health])
+		elif child is DROP and not child.taken:
+			drops.append([child.item_id, child.position, child.quantity])
+	return {"mobs": mobs, "drops": drops}
+
+static func capture(world) -> Dictionary:
+	var hero = world.player
+	var bag = world.inventory
+	var floor_number: int = world.dungeon.level if world.dungeon_active else 0
+	var surface_pos: Vector2 = world.dungeon.original_position if floor_number else hero.position
+	return {
+		"version": VERSION, "date": Time.get_datetime_string_from_system(false, true),
+		"zone": world.zone, "floor": floor_number, "position": hero.position,
+		"surface_position": surface_pos, "facing": hero.facing, "health": hero.health,
+		"progression": hero.progression.snapshot(), "quests": world.quests.snapshot(),
+		"gold": bag.gold, "stacks": bag.stacks.duplicate(),
+		"weapon": bag.equipped_weapon, "armor": bag.equipped_armor, "accessory": bag.equipped_accessory,
+		"visited": world.visited.keys(), "secrets": world.discoveries.keys(),
+		"clues": world.clues.keys(), "claimed": world.claimed_treasures.keys(),
+		"surface": _area(world.zone_root), "underground": _area(world.dungeon.contents) if floor_number else {},
+		"respawn": world.respawn_left, "spawn_rng": world.rng.state, "loot_rng": world.loot_rng.state,
+	}
+
+static func _inside(point, bounds: Vector2) -> bool:
+	return point is Vector2 and point.is_finite() and Rect2(Vector2.ZERO, bounds).has_point(point)
+
+static func _valid_area(area, size: Vector2) -> bool:
+	if not area is Dictionary or not area.get("mobs") is Array or not area.get("drops") is Array:
+		return false
+	for mob in area.mobs:
+		if not mob is Array or mob.size() != 3 or not mob[0] is int or mob[0] < 0 or mob[0] >= MONSTER.TOTAL_SPECIES:
+			return false
+		if not _inside(mob[1], size) or not mob[2] is int or mob[2] <= 0:
+			return false
+	for drop in area.drops:
+		if not drop is Array or drop.size() != 3 or not drop[0] is String or not ITEMS.has_item(drop[0]):
+			return false
+		if not _inside(drop[1], size) or not drop[2] is int or drop[2] <= 0:
+			return false
+	return true
+
+static func valid(data) -> bool:
+	if not data is Dictionary or data.get("version") not in [1, VERSION] or not data.get("date") is String:
+		return false
+	if not data.get("zone") is Vector2i or not ISLAND.contains(data.zone):
+		return false
+	for field in ["floor", "health", "gold", "spawn_rng", "loot_rng"]:
+		if not data.get(field) is int:
+			return false
+	if not data.get("respawn") is float or not is_finite(data.respawn) or data.gold < 0:
+		return false
+	if data.floor < 0 or data.floor > DEPTHS.FLOORS or not _inside(data.get("surface_position"), ISLAND.SIZE):
+		return false
+	if not _inside(data.get("position"), DEPTHS.SIZE if data.floor else ISLAND.SIZE):
+		return false
+	if not data.get("facing") in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		return false
+	if not data.get("stacks") is Dictionary:
+		return false
+	for id in data.stacks:
+		if not id is String or not ITEMS.has_item(id) or not data.stacks[id] is int or data.stacks[id] <= 0:
+			return false
+	for slot in ["weapon", "armor", "accessory"]:
+		if not data.get(slot) is String or (data[slot] != "" and ITEMS.item(data[slot]).get("slot") != slot):
+			return false
+	var capacity := HERO.MAX_HEALTH + int(ITEMS.item(data.armor).get("hp", 0))
+	if data.version == VERSION:
+		if not LEVELS.valid(data.get("progression")) or not QUESTS.valid(data.get("quests")):
+			return false
+		capacity += LEVELS.extra_hp(data.progression)
+	if data.health <= 0 or data.health > capacity:
+		return false
+	for key in ["visited", "secrets", "clues", "claimed"]:
+		if not data.get(key) is Array:
+			return false
+	if not data.zone in data.visited or (data.floor and not data.zone in data.secrets):
+		return false
+	for coord in data.visited:
+		if not coord is Vector2i or not ISLAND.contains(coord):
+			return false
+	var known_ids := []
+	for coord in data.secrets + data.clues:
+		if not coord in data.visited or not coord in SITES.SECRET_SECTORS:
+			return false
+		known_ids.append(ISLAND.location_id(coord))
+	for id in data.claimed:
+		if not id in known_ids:
+			return false
+	return _valid_area(data.get("surface"), ISLAND.SIZE) and (not data.floor or _valid_area(data.get("underground"), DEPTHS.SIZE))
+
+static func location(data: Dictionary) -> String:
+	if data.floor:
+		var id := ISLAND.location_id(data.zone)
+		return "%s / B%d" % [DEPTHS.NAMES[id % DEPTHS.NAMES.size()], data.floor]
+	return str(ISLAND.sector(data.zone).name).to_upper()
+
+static func restore(world, data: Dictionary) -> void:
+	var bag = world.inventory
+	# Original saves start with an empty journal and level one.
+	if data.version == VERSION:
+		world.player.progression.restore(data.progression)
+		world.quests.restore(data.quests)
+	bag.stacks = data.stacks.duplicate()
+	bag.gold = data.gold
+	bag.equipped_weapon = data.weapon
+	bag.equipped_armor = data.armor
+	bag.equipped_accessory = data.accessory
+	bag.changed.emit()
+	for coord: Vector2i in data.visited:
+		var sector := ISLAND.sector(coord)
+		world.visited[coord] = sector.name
+		var points := SITES.generate(coord, sector.layout)
+		world.poi_cache[coord] = points
+		if coord in data.secrets:
+			world.discoveries[coord] = points.secret
+		if coord in data.clues:
+			world.clues[coord] = Vector2(points.secret).snapped(Vector2(96, 96))
+	for id in data.claimed:
+		world.claimed_treasures[id] = true
+	var hero = world.player
+	hero.position = data.surface_position
+	hero.health = data.health
+	world.last_hp = hero.health
+	world._load_zone(data.zone, data.surface)
+	world.respawn_left = data.respawn
+	world.rng.state = data.spawn_rng
+	world.loot_rng.state = data.loot_rng
+	if data.floor:
+		world._enter_dungeon(ISLAND.location_id(data.zone), data.floor, data.underground)
+	hero.position = data.position
+	hero.facing = data.facing
+	hero.invulnerable_left = 1.5
+	hero.get_node("Camera2D").reset_smoothing()
+	hero.health_changed.emit(hero.health, hero.max_health)
+	world._update_minimap()
+	world.hud.show_notice("JOURNEY RESUMED")
+

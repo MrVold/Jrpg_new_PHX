@@ -1,0 +1,146 @@
+extends RefCounted
+
+const INK := Color("#282b40")
+const SHADE := Color("#444363")
+const GLINT := Color("#fff1c8")
+
+static func box(n: Node2D, x: int, y: int, w: int, h: int, c: Color) -> void:
+	n.draw_rect(Rect2(x, y, w, h), c)
+
+static func shape(n: Node2D, coords: Array, c: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(0, coords.size(), 2):
+		points.append(Vector2(coords[i], coords[i + 1]))
+	n.draw_colored_polygon(points, c)
+
+static func draw_species(n: Node2D, species: int, age: float, state: String, aim: Vector2, hurt: bool) -> void:
+	var bob := int(round(sin(age * 5.0)))
+	var flash := Color("#fff3d4")
+	n.draw_rect(Rect2(-13, 8, 26, 3), Color("#20243b80"))
+	var squash := Vector2.ONE
+	if state == "windup":
+		squash = Vector2(1.08, 0.88)
+	elif state in ["lunge", "charge"]:
+		squash = Vector2(1.12, 0.92)
+	elif state == "recover":
+		squash = Vector2(1.05, 0.94)
+	n.draw_set_transform(Vector2(0, bob), 0.0, squash)
+	match species:
+		0: # Slime
+			var body := flash if hurt else Color("#ae65be")
+			shape(n, [-15,4,-12,-3,-9,-8,-4,-12,4,-12,10,-8,13,-2,15,4,12,8,-11,8], INK)
+			shape(n, [-13,3,-10,-3,-7,-8,-3,-10,4,-10,9,-7,11,-1,13,4,10,6,-10,6], body)
+			shape(n, [-12,3,-7,4,4,4,12,1,13,4,10,6,-10,6], Color("#754b9a") if not hurt else flash)
+			shape(n, [-8,-5,-5,-9,2,-9,0,-7,-5,-6], Color("#f0afe0"))
+			box(n, -10,-3,2,2,GLINT)
+			box(n, -5,-2,3,4,INK)
+			box(n, 4,-2,3,4,INK)
+			box(n, -3,4,6,1,SHADE)
+		1: # Briar Prowler
+			var fur := flash if hurt else Color("#648b56")
+			var light := Color("#a6c27a")
+			shape(n, [-10,2,-18,0,-23,-7,-20,-9,-14,-4,-8,-3], INK)
+			shape(n, [-12,0,-18,-2,-21,-7,-18,-6,-12,-3], light)
+			shape(n, [-14,0,-10,-7,0,-9,10,-6,15,0,9,7,-9,7], INK)
+			shape(n, [-12,-1,-8,-5,0,-7,9,-4,12,1,7,5,-8,5], fur)
+			shape(n, [-11,-3,-14,-11,-8,-7,-6,-12,-2,-7,3,-11,6,-5], light)
+			var stride := int(round(sin(age * 10.0)))
+			box(n,-10,4,4,6+stride,INK)
+			box(n,4,4,4,6-stride,INK)
+			shape(n,[5,-8,7,-16,11,-11,15,-9,17,-3,14,1,6,0],INK)
+			shape(n,[7,-8,8,-13,11,-9,14,-7,15,-3,11,-1,7,-2],fur)
+			box(n,11,-7,3,2,Color("#ffe090"))
+			box(n,15,-3,2,2,SHADE)
+			box(n,-6,-4,5,2,light)
+		2: # Gloam Wisp
+			var glow := flash if hurt else Color("#77d7d0")
+			shape(n, [-10,1,-9,-7,-4,-11,1,-18,4,-12,10,-7,12,0,7,8,0,12,-7,7], INK)
+			shape(n, [-8,0,-7,-6,-3,-10,1,-15,3,-10,8,-6,10,0,5,6,0,9,-5,5], glow)
+			shape(n, [-4,-5,1,-11,5,-5,6,1,1,5,-4,1], Color("#d8f6dd"))
+			box(n,-5,-3,3,4,INK)
+			box(n,3,-3,3,4,INK)
+			box(n,-15,-9,2,3,glow)
+			box(n,12,4,3,2,glow)
+			if int(age * 8) % 2 == 0:
+				box(n,-11,7,2,2,glow)
+		3: # Stone Warden
+			var stone := flash if hurt else Color("#78858a")
+			var light := Color("#a5aca1")
+			shape(n,[-18,-9,-12,-13,-6,-12,-4,-18,5,-18,10,-12,16,-10,19,3,14,8,-14,8,-19,2],INK)
+			shape(n,[-15,-8,-10,-10,-6,-8,-7,4,-14,5,-17,0],stone)
+			shape(n,[10,-9,15,-8,17,1,13,5,8,4,7,-6],stone)
+			shape(n,[-8,-10,7,-10,10,-2,6,6,-7,6,-11,-1],stone)
+			shape(n,[-7,-15,-4,-17,4,-17,8,-12,5,-9,-6,-9],stone)
+			box(n,-5,-15,8,2,light)
+			box(n,-5,-12,3,2,Color("#f1c565"))
+			box(n,2,-12,3,2,Color("#f1c565"))
+			shape(n,[-4,-5,0,-8,4,-5,4,0,0,3,-4,0],Color("#4f5b69"))
+			shape(n,[-2,-4,0,-6,2,-4,2,-1,0,1,-2,-1],Color("#e2b461"))
+			box(n,-15,-8,5,2,light)
+			box(n,11,-7,4,2,light)
+			box(n,-10,5,7,5,SHADE)
+			box(n,3,5,7,5,SHADE)
+			box(n,-8,-4,2,3,SHADE)
+		4: # Moon Moth
+			var wing := flash if hurt else Color("#b895e3")
+			var flap := int(round(sin(age * 19.0) * 3.0))
+			shape(n,[-2,-4,-10,-14-flap,-18,-14-flap,-19,-6,-13,1,-17,5,-13,9,-5,6],INK)
+			shape(n,[2,-4,10,-14-flap,18,-14-flap,19,-6,13,1,17,5,13,9,5,6],INK)
+			shape(n,[-4,-4,-11,-12-flap,-16,-12-flap,-16,-6,-10,0,-5,2],wing)
+			shape(n,[4,-4,11,-12-flap,16,-12-flap,16,-6,10,0,5,2],wing)
+			shape(n,[-5,1,-13,3,-14,6,-10,7,-5,4],Color("#8166b0"))
+			shape(n,[5,1,13,3,14,6,10,7,5,4],Color("#8166b0"))
+			box(n,-14,-9-flap,4,3,Color("#f3d9a1"))
+			box(n,10,-9-flap,4,3,Color("#f3d9a1"))
+			shape(n,[-5,-7,-2,-11,3,-11,5,-6,4,4,0,8,-4,4],INK)
+			box(n,-3,-7,6,11,Color("#e6bc8a"))
+			box(n,-4,-14,2,5,wing)
+			box(n,2,-14,2,5,wing)
+			box(n,-3,-8,2,3,INK)
+			box(n,1,-8,2,3,INK)
+		5: # Thorn Bloom
+			var petal := flash if hurt else Color("#d66b80")
+			shape(n,[-14,7,-10,3,-4,4,-3,-7,3,-7,5,3,13,2,15,7,8,10,-9,10],INK)
+			shape(n,[-12,6,-8,4,-3,5,-2,-6,2,-6,3,5,11,4,12,7,6,8,-8,8],Color("#567b5e"))
+			shape(n,[-3,1,-12,0,-16,-6,-9,-5,-3,-2],Color("#77a46c"))
+			shape(n,[2,-2,10,-8,15,-8,12,-2,5,1],Color("#77a46c"))
+			shape(n,[-12,-7,-14,-13,-8,-16,-5,-21,1,-19,6,-21,10,-15,14,-12,11,-6,5,-3,-4,-3],INK)
+			shape(n,[-10,-9,-11,-13,-6,-14,-4,-18,1,-16,5,-18,8,-13,11,-11,9,-7,4,-5,-4,-5],petal)
+			shape(n,[-5,-11,-3,-15,3,-15,6,-11,3,-7,-2,-7],Color("#f2c371"))
+			box(n,-2,-12,5,3,INK)
+		6: # Tide Pincer
+			var shell := flash if hurt else Color("#528e9c")
+			for side in [-1, 1]:
+				for y in [-1, 4]:
+					shape(n,[side*7,y,side*16,y+1,side*19,y+6,side*15,y+4,side*8,y+3],INK)
+					box(n, side*13 if side > 0 else -15, y+1, 2, 2, Color("#85b8b2"))
+				shape(n,[side*8,-4,side*15,-11,side*20,-12,side*19,-5,side*15,-1],INK)
+				shape(n,[side*12,-5,side*16,-9,side*18,-10,side*17,-5,side*15,-3],Color("#e59a78"))
+			shape(n,[-12,0,-8,-8,0,-11,9,-7,13,1,9,7,-8,7],INK)
+			shape(n,[-10,0,-6,-6,0,-9,7,-5,11,1,7,5,-7,5],shell)
+			shape(n,[-7,-3,-3,-7,3,-7,6,-4,0,-5],Color("#9bc9bb"))
+			box(n,-6,-11,3,4,INK)
+			box(n,3,-11,3,4,INK)
+			box(n,-5,-11,2,2,GLINT)
+			box(n,4,-11,2,2,GLINT)
+		7: # Echo Shade
+			var veil := flash if hurt else Color("#7566ae")
+			var edge := Color("#a49add")
+			var drift := int(round(sin(age * 7.0) * 2))
+			shape(n,[-10,2,-9,-9,-3,-16,5,-15,10,-7,8,2,13+drift,8,5,6,0,10,-5,7,-13,9],INK)
+			shape(n,[-8,1,-7,-8,-2,-13,4,-13,8,-6,6,2,10+drift,6,3,4,0,7,-5,5,-10,7],veil)
+			shape(n,[-6,-8,-2,-12,3,-12,6,-8,2,-10,-3,-9],edge)
+			shape(n,[-6,-5,-2,-8,3,-8,7,-4,4,0,-3,1],Color("#373552"))
+			box(n,-4,-5,3,2,Color("#d0f0df"))
+			box(n,2,-5,3,2,Color("#d0f0df"))
+			box(n,-15,2+drift,3,2,edge)
+			box(n,12,-5-drift,2,2,edge)
+	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if state == "windup":
+		var tint := Color("#ffb96d")
+		n.draw_rect(Rect2(-15, 10, 30, 2), tint)
+		for i in range(2, 8):
+			var p := (aim * float(i * 5) + Vector2(0, 4)).round()
+			n.draw_rect(Rect2(p, Vector2(2, 2)), tint)
+	elif state == "charge":
+		n.draw_rect(Rect2(-14, 10, 28, 2), Color("#ef9867"))

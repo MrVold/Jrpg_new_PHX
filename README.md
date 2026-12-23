@@ -1,0 +1,131 @@
+# Moonveil Island
+
+A top-down pixel-art action JRPG for Godot 4.8. Open [project.godot](project.godot) and press **F5**.
+
+![Moonveil Island title screen](docs/title.png)
+
+## Saving and continuing
+
+Select **New Game** to begin or **Continue** to return to the last saved position. The title screen shows the saved hero, location, number of explored sectors, gold and local save time. Use the mouse or W/S and Enter. Starting a new journey asks for confirmation if a save exists.
+
+Press **Escape** during play to open the [pause menu](docs/pause.png). Choose **Resume**, **Save Game**, **Save and Return to Title** or **Save and Quit**. Escape closes an open conversation, inventory or map first.
+
+The game saves every 30 seconds during play, shortly after travel, inventory changes and discoveries, and when you close the game window normally. When testing in the editor, use **Save and Quit** before stopping the process. A forced stop can lose changes since the last save.
+
+One local slot alternates between `user://moonveil.sav` and `user://moonveil.bak`. Keep both files together when copying saves. Godot stores them under `%APPDATA%\Godot\app_userdata\Moonveil Island\` on Windows. The newest verified generation loads automatically. If a write fails, the game keeps the current session open and reports the error.
+
+![Moonveil Meadow](docs/preview.png)
+
+[Island atlas](docs/world-map.png) · [Atlas detail](docs/world-map-zoom.png) · [Dialogue](docs/dialogue.png) · [Trading](docs/shop.png) · [Workshop](docs/workshop.png) · [Outfits](docs/outfits.png) · [Secret stairs](docs/entrance.png) · [Dungeon](docs/dungeon.png) · [Floor map](docs/depth-map.png)
+
+## Your first visit
+
+1. Press **E** beside the guide at the starting square. Choose **Hidden paths** to mark the local search area.
+2. Walk left to the striped stall. Press **E** to talk, then choose **Trade**. The hero starts with 100 G. Buy three Moss Shards, two Slime Gels and one Briar Seed for 28 G.
+3. At the forge on the right, choose **Craft gear**. Make the Reed Saber, Moss Mail and Wind Pin. Open the bag with **I** and equip each item using **Enter**.
+4. Walk east past the smith. Approach the glowing stones just southeast of the square and press **E** at the stairs. Press **M** underground to see the current floor.
+5. The western stairs lead back up. The eastern stairs lead down, then out from the third floor. Look for the chest near the last exit and press **E** to collect its contents.
+
+## Quests and the skill tree
+
+Talk to Daya in Moonveil Meadow with **E**, select **Quest**, then accept [Trail Watch](docs/offer.png). Defeat three enemies and return to Daya to collect gold, XP and a healing draught. The starting merchant accepts two Slime Gels and the smith wants a mini-boss defeated. A gold ! marks an offer and a green ? means you can turn it in.
+
+Each of the 81 villagers offers one job drawn from 18 quest designs. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
+
+Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and nine skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
+
+| Path | First skill | Second skill | Final skill |
+| --- | --- | --- | --- |
+| Blade | Cyclone hits nearby enemies | Long Edge adds reach | Aftershock repeats Cyclone |
+| Wind | Slipstream grants a protected dash | Razor Wind damages enemies along the dash | Tailwind resets the dash on a kill |
+| Spirit | Siphon heals every third kill | Veil extends protection after damage | Phoenix prevents a fatal blow once per minute |
+
+A gold crown on the minimap marks a [mini-boss](docs/boss.png). Each newly generated sector and each B3 has one. The Ember Knight drops Ember Fang, the Reef Titan drops Reef Shell and the Veil Queen drops Veil Crown. Ordinary monsters drop materials and draughts. Crafting and dungeon caches still supply gear.
+
+Older saves retain their inventory and current encounters. Heroes start at level one with an empty journal. Revisit a sector to generate its new boss. Saves now include quest progress, rewards already claimed, XP, upgrades and skill cooldowns.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD or arrows | Move or select a menu option |
+| Shift + movement | Run |
+| Space or J | Attack |
+| Q | Open or close the journal. Tab switches active and completed quests |
+| C / K | Open stats or skills. Use WASD and Enter to upgrade |
+| F / R | Cast Cyclone or dash with Slipstream after learning them |
+| E | Talk, confirm dialogue, use stairs or open a chest |
+| I | Open or close your bag |
+| A / D, Left / Right or Tab | Switch Buy / Sell or Bag / Gear tabs |
+| Enter or Space | Buy, sell, craft, use, equip or remove the selected item |
+| Escape | Pause, resume or close the current panel |
+| M | Open the island atlas or current dungeon floor map |
+| Click, drag, scroll or + / - | Select a sector, pan or zoom the atlas |
+| Home | Reset the atlas |
+| T | Travel to a different market sector you have already visited |
+
+## World and progression
+
+The island has 51 connected sectors, 15 market towns, 81 NPCs and 24 secret entrances. Each sector has a guide by its main landmark. Orange roofs on the atlas mark markets with merchants and smiths. Discovered stairs are purple. On the minimap, gold marks the hero, turquoise marks NPCs and pink marks monsters.
+
+Weapons increase attack damage. Armor raises maximum health. Use a draught to fill the extra capacity. Accessories increase movement speed. The workshop previews each outfit and lists required ingredients. Select an incomplete recipe and press Enter to find the source of a missing material.
+
+Monsters return and a fallen hero recovers in the current area. Dialogue, menus and maps pause combat. Saves include health, items, equipment, gold, visited locations, clues, revealed entrances and claimed caches. Continuing underground restores the current floor and the return point on the surface. Remaining monsters and loose loot in these areas are restored. Changing floors or moving to a new sector still rebuilds encounters.
+
+## Project guide
+
+- `game.tscn` starts the game. `menus/` draws the title and pause screens. `saves/` manages progress, validation and recovery.
+- `world/` holds terrain, settlement placement, atlas, HUD and scene coordination.
+- `village/` holds villagers, stalls, character art and branching conversations.
+- `dungeons/` holds the entrance, separate underground scene, floor layouts and map.
+- `loot/` holds pickups, recipes, prices, equipment and inventory panels.
+- `player/`, `enemies/` and `effects/` implement combat and animation.
+- `art/`, `audio/` and `tools/` contain the original assets and generators.
+
+## Verify
+
+Run from the project directory after Godot imports the assets.
+
+```sh
+godot --headless --path . --script res://tests/progression.gd
+godot --headless --path . --script res://tests/abilities.gd
+godot --headless --path . --script res://tests/bosses.gd
+godot --headless --path . --script res://tests/smoke.gd
+godot --headless --path . --script res://tests/combat_smoke.gd
+godot --headless --path . --script res://tests/dungeon_smoke.gd
+godot --headless --path . --script res://tests/economy_smoke.gd
+godot --headless --path . --script res://village/smoke.gd
+godot --headless --path . --script res://tests/journey.gd
+godot --headless --path . --script res://tests/routes.gd
+godot --headless --path . --script res://tests/persistence.gd
+```
+
+The journey test uses keyboard events for trading, crafting, equipping, dungeon travel and fast travel. The route test checks connectivity using an eight-pixel grid and static collisions.
+
+The persistence test stores isolated files under `.godot/` and intentionally triggers a write warning to verify that failed saves keep the game open. For a test across separate launches, run these two commands in order.
+
+```sh
+godot --headless --path . --script res://tests/persistence.gd -- --write
+godot --headless --path . --script res://tests/persistence.gd -- --read
+```
+
+```sh
+godot --path . --script res://tests/capture.gd -- --workshop
+```
+
+Previews go in `.godot/`. Other flags include `--skills`, `--stats`, `--offer`, `--quests`, `--boss`, `--map`, `--map-zoom`, `--dialogue`, `--shop`, `--gear`, `--outfit`, `--entrance`, `--dungeon` and `--depth-map`.
+
+## Regenerate assets
+
+Run the generators with Python 3, then reopen Godot to import the results.
+
+```sh
+python tools/generate_tree_palettes.py
+python tools/generate_island.py
+python tools/generate_landmarks.py
+python tools/generate_features.py
+python tools/generate_font.py
+python tools/generate_audio.py
+```
+
+To rebuild selected terrain, pass layout names such as `python tools/generate_island.py grove dunes`.
