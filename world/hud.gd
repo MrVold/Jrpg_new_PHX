@@ -155,6 +155,11 @@ func _draw() -> void:
 		draw_rect(Rect2(15, 45, 193, 3), INK)
 		draw_rect(Rect2(15, 45, floor(193.0 * p.xp / p.next_xp()), 3), aqua)
 		var x := 8
+		var art: String = preload("res://player/class_arts.gd").ACTIONS[hero.class_id]
+		var status := "V " + art + (" %dS" % ceili(hero.art_left) if hero.art_left > 0 else "")
+		_box(Rect2(x, 52, 12 + status.length() * 6, 16))
+		_text(Vector2(x + 6, 64), status, MUTED if hero.art_left > 0 else GOLD)
+		x += 14 + status.length() * 6
 		for i in [0, 1, 2]:
 			if not p.skills[[0, 3, 8][i]]:
 				continue
@@ -176,9 +181,9 @@ func _draw() -> void:
 	else:
 		_draw_minimap()
 	_box(Rect2(7, 237, 466, 26))
-	_text(Vector2(15, 253), "WASD  SHIFT RUN  J ATTACK  E USE", PALE)
-	_text(Vector2(218, 253), "M MAP  I BAG  Q QUESTS", GOLD)
-	_text(Vector2(364, 253), "C STATS  K SKILLS", Color("#89ead6"))
+	_text(Vector2(15, 253), "WASD  J ATTACK  E USE  H HEAL", PALE)
+	_text(Vector2(201, 253), "M MAP  I BAG  Q QUESTS", GOLD)
+	_text(Vector2(345, 253), "C STATS K TREE L ART", Color("#89ead6"))
 	if not prompt.is_empty() and not dungeon_mode and not map_open:
 		var w := prompt.length() * 6 + 20
 		_box(Rect2(240 - w / 2.0, 210, w, 19))

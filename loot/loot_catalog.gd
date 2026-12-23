@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ITEMS := {
+	"class_scroll": {"name": "Class Scroll", "rarity": "Epic", "color": Color("#ffc36f"), "icon": "scroll", "description": "Use to change class. Each class keeps its own level and skills.", "type": "scroll"},
 	"moss_shard": {"name": "Moss Shard", "rarity": "Common", "color": Color("#a5c987"), "icon": "shard", "description": "A shard covered in soft moss."},
 	"slime_gel": {"name": "Slime Gel", "rarity": "Common", "color": Color("#cb92e1"), "icon": "gel", "description": "A springy drop of enchanted gel."},
 	"briar_seed": {"name": "Briar Seed", "rarity": "Uncommon", "color": Color("#70d6a0"), "icon": "seed", "description": "A seed from a wandering prowler."},
@@ -60,7 +61,7 @@ const SHOP := {
 	"moss_shard": 4, "slime_gel": 4, "briar_seed": 8, "tide_pearl": 10,
 	"healing_draught": 9, "greater_draught": 19, "trail_blade": 26,
 	"might_tonic": 14, "haste_tonic": 14,
-	"oak_shield": 20, "tower_shield": 42, "ash_bow": 28, "twin_bow": 36, "iron_crossbow": 48, "iron_brand": 46
+	"oak_shield": 20, "tower_shield": 42, "ash_bow": 28, "twin_bow": 36, "iron_crossbow": 48, "iron_brand": 46, "class_scroll": 75
 }
 const SOURCES := {
 	"moss_shard": "MERCHANTS OR SLIMES",
@@ -76,6 +77,7 @@ const SOURCES := {
 	"astral_relic": "RARE MONSTER DROPS"
 }
 const SELL_PRICES := {
+	"class_scroll": 15,
 	"might_tonic": 7, "haste_tonic": 7,
 	"oak_shield": 10, "tower_shield": 21, "ash_bow": 14, "twin_bow": 18, "iron_crossbow": 24, "iron_brand": 23, "solar_brand": 100, "abyss_wall": 100, "storm_bolt": 100,
 	"ember_fang": 48, "reef_shell": 50, "veil_crown": 42,

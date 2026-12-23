@@ -18,6 +18,8 @@ func _run() -> void:
 	root.add_child(game)
 	await _snap("title-new")
 	game._choose("new")
+	await _snap("choose-class")
+	game.picker.handle_key(KEY_ENTER)
 	await physics_frame
 	for id in ["star_cleaver", "sun_guard", "star_crown"]:
 		game.world.inventory.add_item(id)

@@ -33,6 +33,8 @@ Defeated monsters drop collectible items from species-specific tables. Items ran
 
 ## Trading and crafting
 
+The starting class determines the weapon group, shield access and signature move. Only a confirmed Class Scroll consumes an item and switches profiles. Level, XP, stats, skills, mastery and remaining cooldowns belong to that profile. Quests, gear ownership and discoveries belong to the journey.
+
 Merchants buy unequipped gear, materials and unused supplies. They sell basic crafting materials, healing draughts, tonics, shields and melee and ranged weapons. A new hero starts with 100 G. Each recipe consumes all its materials in one transaction. When ingredients are missing, the workshop suggests a source.
 
 | Slot | Starter | Advanced | Legendary | Effect |

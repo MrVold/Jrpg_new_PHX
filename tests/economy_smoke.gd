@@ -56,6 +56,7 @@ func _run() -> void:
 	bag.gold = 0
 	check(not bag.buy("healing_draught") and bag.gold == 0, "Insufficient gold")
 	bag = INVENTORY.new()
+	bag.adopt_class(2, false)
 	panel.set_inventory(bag)
 	for id: String in CATALOG.RECIPES:
 		var recipe: Dictionary = CATALOG.RECIPES[id]
@@ -65,7 +66,10 @@ func _run() -> void:
 	check(bag.count("moss_mail") == 1 and bag.count("dusk_band") == 1, "Gear returned on swap")
 	check(bag.attack_bonus() == 4 and bag.health_bonus() == 3 and bag.speed_bonus() == 25, "Final bonuses")
 	for slot in bag.SLOTS:
-		check(bag.unequip(slot) and not bag.unequip(slot), "Removed once")
+		if slot == "shield":
+			check(not bag.unequip(slot), "Guard keeps required shield")
+		else:
+			check(bag.unequip(slot) and not bag.unequip(slot), "Removed once")
 	panel.set_mode("craft")
 	panel.handle_key(KEY_ENTER)
 	check(not panel.feedback_ok and panel.feedback.contains("MERCHANTS"), "Missing recipe identifies a material source")

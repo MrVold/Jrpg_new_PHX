@@ -1,5 +1,8 @@
 extends Node2D
 
+var long_shot := false
+var escalating := false
+var traveled := 0.0
 var direction := Vector2.RIGHT
 var distance := 0.0
 var damage := 1
@@ -29,9 +32,13 @@ func _physics_process(delta: float) -> void:
 			return
 		pierced.append(result.rid)
 		if not body.is_queued_for_deletion():
-			body.take_damage(damage, direction)
+			var far := traveled + global_position.distance_to(result.position) >= 120.0
+			body.take_damage(damage + (2 if long_shot and far else 0), direction)
+			if escalating:
+				damage += 2
 			hits -= 1
 	global_position = end
+	traveled += travel
 	distance -= travel
 	if distance <= 0.0 or hits <= 0:
 		queue_free()

@@ -9,7 +9,8 @@ const DROP := preload("res://loot/drop.gd")
 const HERO := preload("res://player/player.gd")
 const LEVELS := preload("res://player/progression.gd")
 const QUESTS := preload("res://village/quests.gd")
-const VERSION := 3
+const CLASSES := preload("res://player/classes.gd")
+const VERSION := 4
 
 static func _area(parent: Node) -> Dictionary:
 	var mobs := []
@@ -32,6 +33,7 @@ static func capture(world) -> Dictionary:
 		"version": VERSION, "date": Time.get_datetime_string_from_system(false, true),
 		"zone": world.zone, "floor": floor_number, "position": hero.position,
 		"surface_position": surface_pos, "facing": hero.facing, "health": hero.health,
+		"class_id": bag.class_id, "class_history": world.class_history.duplicate(true),
 		"progression": hero.progression.snapshot(), "quests": world.quests.snapshot(),
 		"gold": bag.gold, "stacks": bag.stacks.duplicate(),
 		"shield": bag.equipped_shield, "guard": hero.guard, "guard_delay": hero.guard_delay,
@@ -63,8 +65,11 @@ static func _valid_area(area, size: Vector2) -> bool:
 
 static func _levels(data: Dictionary):
 	var state = data.get("progression")
-	if data.version == 2 and state is Dictionary and state.get("skills") is Array and state.skills.size() == 9:
+	if data.version < VERSION and state is Dictionary:
 		state = state.duplicate(true)
+		state.mastery = [false, false, false, false, false, false]
+		state.art_cd = 0.0
+	if data.version == 2 and state is Dictionary and state.get("skills") is Array and state.skills.size() == 9:
 		state.skills.append_array([false, false, false])
 	return state
 
@@ -82,7 +87,7 @@ static func _valid_loadout(data: Dictionary) -> bool:
 	return data.get("tonic") in ["might", "haste"] if data.duration > 0 else data.get("tonic") == ""
 
 static func valid(data) -> bool:
-	if not data is Dictionary or data.get("version") not in [1, 2, VERSION] or not data.get("date") is String:
+	if not data is Dictionary or data.get("version") not in [1, 2, 3, VERSION] or not data.get("date") is String:
 		return false
 	if not data.get("zone") is Vector2i or not ISLAND.contains(data.zone):
 		return false
@@ -106,8 +111,16 @@ static func valid(data) -> bool:
 		if not data.get(slot) is String or (data[slot] != "" and ITEMS.item(data[slot]).get("slot") != slot):
 			return false
 	var capacity := HERO.MAX_HEALTH + int(ITEMS.item(data.armor).get("hp", 0))
-	if data.version == VERSION and not _valid_loadout(data):
+	if data.version >= 3 and not _valid_loadout(data):
 		return false
+	if data.version == VERSION:
+		if not CLASSES.valid_id(data.get("class_id")) or not data.get("class_history") is Dictionary:
+			return false
+		if not CLASSES.compatible(data.class_id, data.weapon, data.shield):
+			return false
+		for id in data.class_history:
+			if not CLASSES.valid_id(id) or id == data.class_id or not LEVELS.valid(data.class_history[id]):
+				return false
 	if data.version >= 2:
 		if not LEVELS.valid(_levels(data)) or not QUESTS.valid(data.get("quests")):
 			return false
@@ -140,6 +153,12 @@ static func location(data: Dictionary) -> String:
 
 static func restore(world, data: Dictionary) -> void:
 	var bag = world.inventory
+	if data.version == VERSION:
+		bag.class_id = data.class_id
+		world.class_history = data.class_history.duplicate(true)
+	else:
+		bag.class_id = CLASSES.infer(data.weapon, data.armor, data.get("shield", "") if data.version >= 3 else "")
+	world.player.set_class(bag.class_id)
 	# Original saves start with an empty journal and level one.
 	if data.version >= 2:
 		world.player.progression.restore(_levels(data))
@@ -149,10 +168,10 @@ static func restore(world, data: Dictionary) -> void:
 	bag.equipped_weapon = data.weapon
 	bag.equipped_armor = data.armor
 	bag.equipped_accessory = data.accessory
-	if data.version == VERSION:
+	if data.version >= 3:
 		bag.equipped_shield = data.shield
 	bag.changed.emit()
-	if data.version == VERSION:
+	if data.version >= 3:
 		world.player.guard = data.guard
 		world.player.guard_delay = data.guard_delay
 		world.player.apply_buff(data.tonic, data.duration)

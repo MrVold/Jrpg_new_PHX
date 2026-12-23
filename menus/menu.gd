@@ -138,6 +138,8 @@ func _title_scene() -> void:
 	if not save_data.is_empty():
 		_text(39, 208, PROGRESS.location(save_data), GOLD)
 		_text(39, 221, "EXPLORED %d / %d    %dG" % [save_data.visited.size(), PROGRESS.ISLAND.sector_count(), save_data.gold], PALE)
+		if save_data.has("class_id") and note.is_empty():
+			_text(39, 247, PROGRESS.CLASSES.LABELS[save_data.class_id], GOLD)
 		_text(39, 234, save_data.date.left(16) + "   LV %d" % save_data.get("progression", {}).get("level", 1), MUTED)
 	if not note.is_empty():
 		_text(38, 246, note, Color("#ffb48e") if warning else GOLD)

@@ -4,6 +4,8 @@ signal health_changed(current: int, maximum: int)
 signal player_defeated
 signal attack_started
 
+const ARTS := preload("res://player/class_arts.gd")
+const Role := ARTS.Role
 const LOADOUT := preload("res://player/loadout_art.gd")
 const ARROW := preload("res://player/arrow.gd")
 const HERO_ART := preload("res://player/hero_art.gd")
@@ -19,6 +21,11 @@ const CYCLONE_REACH := 54.0
 const DASH_TIME := 0.16
 const DASH_SPEED := 450.0
 var progression := PROGRESSION.new()
+var class_id := -1
+var arts := ARTS.new()
+var art_left: float:
+	get: return progression.art_cooldown
+	set(value): progression.art_cooldown = value
 var cyclone_left: float:
 	get: return progression.cooldowns[0]
 var dash_left: float:
@@ -47,7 +54,13 @@ var heavy_guard := false
 var buff_kind := ""
 var buff_left := 0.0
 var kind := "sword"
-var projectile_root: Node2D
+var projectile_root: Node2D:
+	set(value):
+		if projectile_root != value:
+			arts.active = 0.0
+			arts.flash = 0.0
+			repeat_left = 0.0
+		projectile_root = value
 var ranged := false
 var attack_duration := ATTACK_DURATION
 var repeat_left := 0.0
@@ -72,6 +85,22 @@ func _on_progression_changed() -> void:
 	if max_health > old_max:
 		heal(max_health - old_max)
 
+func set_class(id: int) -> void:
+	class_id = id
+	arts = ARTS.new()
+	art_left = 0.0
+	blocking = false
+	dash_hits.clear()
+	dash_time = 0.0
+	attack_left = 0.0
+	spin_time = 0.0
+	echo_time = 0.0
+	repeat_left = 0.0
+	set_gear(weapon, armor, accessory, shield)
+
+func _has(role: int, index: int) -> bool:
+	return class_id == role and progression.mastery[index]
+
 func set_gear(new_weapon: Dictionary, new_armor: Dictionary, new_accessory: Dictionary, new_shield: Dictionary = {}) -> void:
 	if weapon != new_weapon or shield != new_shield:
 		repeat_left = 0.0
@@ -89,18 +118,24 @@ func set_gear(new_weapon: Dictionary, new_armor: Dictionary, new_accessory: Dict
 	kind = weapon.get("kind", "sword")
 	ranged = kind in ["bow", "crossbow", "repeater"]
 	heavy_guard = not shield.is_empty() and (armor.get("hp", 0) >= 2 or shield.get("guard", 0) >= 5)
+	if class_id >= 0:
+		heavy_guard = class_id == Role.BULWARK
+	if _has(Role.DUELIST, 3):
+		speed_bonus += 14
+	if _has(Role.BULWARK, 3):
+		speed_bonus += 12
 	attack_duration = ATTACK_DURATION
 	match kind:
 		"greatsword":
-			attack_duration = 0.68
+			attack_duration = 0.85 if class_id == Role.SLAYER else 0.68
 			speed_bonus -= 18
 		"bow":
 			attack_duration = 0.45
 		"crossbow":
-			attack_duration = 0.95
+			attack_duration = 0.8075 if _has(Role.ARBALIST, 4) else 0.95
 			speed_bonus -= 18
 		"repeater":
-			attack_duration = 0.62
+			attack_duration = 0.46 if class_id == Role.RANGER else 0.62
 			speed_bonus -= 6
 		_:
 			if not shield.is_empty():
@@ -126,10 +161,11 @@ func _update_guard(delta: float) -> void:
 	guard_delay = maxf(0.0, guard_delay - delta)
 	var held := Input.is_physical_key_pressed(KEY_B) or Input.is_key_pressed(KEY_CTRL)
 	blocking = held and guard >= 1.0 and attack_left <= 0 and dash_time <= 0 and not shield.is_empty()
-	if not blocking and guard_delay == 0.0:
-		guard = minf(shield.get("guard", 0), guard + delta * 1.5)
+	if (not blocking or _has(Role.BULWARK, 4)) and guard_delay == 0.0:
+		guard = minf(shield.get("guard", 0), guard + delta * (2.5 if _has(Role.GUARD, 3) else 1.5))
 
 func _physics_process(delta: float) -> void:
+	art_left = maxf(0.0, art_left - delta)
 	if buff_left > 0.0:
 		buff_left = maxf(0.0, buff_left - delta)
 		if buff_left == 0.0:
@@ -138,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	if repeat_left > 0.0:
 		repeat_left = maxf(0.0, repeat_left - delta)
 		if repeat_left == 0.0:
-			_fire()
+			_fire(false, true)
 	idle_time += delta
 	for i in progression.cooldowns.size():
 		progression.cooldowns[i] = maxf(0.0, progression.cooldowns[i] - delta)
@@ -157,7 +193,10 @@ func _physics_process(delta: float) -> void:
 	# Keep the outfit readable while the character is protected.
 	self_modulate.a = 0.58 if invulnerable_left > 0.0 and int(invulnerable_left * 16.0) % 2 == 0 else 1.0
 	if health <= 0:
+		arts.active = 0.0
 		velocity = Vector2.ZERO
+		return
+	if arts.tick(self, delta):
 		return
 	if dash_time > 0.0:
 		# Use body motion so a dash stops at walls and coastlines.
@@ -181,7 +220,7 @@ func _physics_process(delta: float) -> void:
 	running = moving and not blocking and Input.is_key_pressed(KEY_SHIFT)
 	var speed := (RUN_SPEED if running else SPEED) + speed_bonus
 	if blocking:
-		speed *= 0.45
+		speed *= 0.80 if _has(Role.GUARD, 5) else 0.45
 	if moving:
 		walk_time += delta * speed / 15.0
 	velocity = axis * speed if moving else Vector2.ZERO
@@ -203,16 +242,28 @@ func _apply_strike() -> void:
 	if ranged:
 		_fire()
 		if kind == "repeater":
-			repeat_left = 0.14
+			repeat_left = 0.07 if _has(Role.RANGER, 3) else 0.14
 		return
-	var reach := _melee_reach()
-	_hit_enemies(reach, 1 + attack_bonus, true)
+	var damage := 1 + attack_bonus
+	if _has(Role.DUELIST, 5):
+		arts.swings = (arts.swings + 1) % 3
+		if arts.swings == 0:
+			damage += 3
+	if _has(Role.SLAYER, 5) and health * 2 <= max_health:
+		damage += 3
+	_hit_enemies(_melee_reach(), damage, true)
 
 func _melee_reach() -> float:
-	return ATTACK_REACH + (16.0 if kind == "greatsword" else 0.0) + (12.0 if progression.skills[Skill.LONG_EDGE] else 0.0)
+	var extra := 9.0 if _has(Role.DUELIST, 4) else 12.0 if _has(Role.SLAYER, 4) else 0.0
+	return ATTACK_REACH + extra + (16.0 if kind == "greatsword" else 0.0) + (12.0 if progression.skills[Skill.LONG_EDGE] else 0.0)
 
-func _fire(fan := false) -> void:
+func _fire(fan := false, second := false, special := false) -> void:
 	var reach := 220.0 + (90.0 if progression.skills[Skill.LONG_EDGE] else 0.0)
+	var siege := special and class_id == Role.ARBALIST
+	if siege:
+		reach += 120 if _has(Role.ARBALIST, 0) else 0
+	if _has(Role.ARCHER, 3):
+		reach += 70
 	var aim := facing
 	var nearest := reach
 	var field: Node = projectile_root if is_instance_valid(projectile_root) else null
@@ -230,30 +281,49 @@ func _fire(fan := false) -> void:
 			aim = offset.normalized()
 	if not field:
 		return
-	for angle in ([-0.32, 0.0, 0.32] if fan else [0.0]):
+	var angles := [-0.32, 0.0, 0.32] if fan else [0.0]
+	if special and _has(Role.ARCHER, 1):
+		angles = [-0.64, -0.32, 0.0, 0.32, 0.64]
+	for angle in angles:
 		var shot := ARROW.new()
 		shot.position = field.to_local(global_position) if field is Node2D else global_position
 		shot.direction = aim.rotated(angle)
 		shot.distance = reach
 		shot.tint = weapon.get("color", Color.WHITE)
 		shot.damage = 1 + attack_bonus
+		if class_id == Role.RANGER:
+			# Shared power scaling keeps two shots from doubling each upgrade.
+			shot.damage = 1 + (floori(attack_bonus * 0.75) if second else ceili(attack_bonus * 0.75))
+			if second and _has(Role.RANGER, 4):
+				shot.damage += 1
+		if _has(Role.ARCHER, 4):
+			shot.hits += 1
+		shot.long_shot = _has(Role.ARCHER, 5)
 		if kind == "crossbow":
 			shot.hits = 2
-			shot.speed = 430.0
+			shot.speed = 550.0 if _has(Role.ARBALIST, 3) else 430.0
+			shot.escalating = _has(Role.ARBALIST, 5)
+			if siege:
+				shot.hits = 7 if _has(Role.ARBALIST, 1) else 4
+				shot.damage += 10 if _has(Role.ARBALIST, 2) else 5
+				shot.scale = Vector2(1.6, 1.6)
+				shot.tint = Color("#ffd978")
 		field.add_child(shot)
 
-func _hit_enemies(reach: float, damage: int, directional: bool, dashing := false) -> void:
+func _hit_enemies(reach: float, damage: int, directional: bool, dashing := false, center := Vector2.INF) -> void:
+	if center == Vector2.INF:
+		center = global_position
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or not enemy is Node2D or enemy.is_queued_for_deletion():
 			continue
-		var offset: Vector2 = enemy.global_position - global_position
+		var offset: Vector2 = enemy.global_position - center
 		if offset.length_squared() > reach * reach or not enemy.has_method("take_damage"):
 			continue
 		if directional and offset.length_squared() >= 1.0 and facing.dot(offset.normalized()) <= -0.15:
 			continue
 		if dashing and dash_hits.has(enemy.get_instance_id()):
 			continue
-		var ray := PhysicsRayQueryParameters2D.create(global_position, enemy.global_position, 2)
+		var ray := PhysicsRayQueryParameters2D.create(center, enemy.global_position, 2)
 		if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 			continue
 		if dashing:
@@ -263,6 +333,11 @@ func _hit_enemies(reach: float, damage: int, directional: bool, dashing := false
 func activate_skill(key: int) -> bool:
 	if health <= 0 or dash_time > 0.0 or not is_physics_processing():
 		return false
+	if arts.active > 0.0 and class_id != Role.RANGER:
+		return false
+	if key == KEY_V and class_id >= 0 and art_left <= 0.0:
+		arts.cast(self)
+		return true
 	if key == KEY_F and progression.skills[Skill.CYCLONE] and cyclone_left <= 0.0:
 		progression.cooldowns[0] = PROGRESSION.COOLDOWNS[0]
 		_cyclone()
@@ -293,6 +368,10 @@ func _cyclone() -> void:
 	queue_redraw()
 
 func on_kill() -> void:
+	if _has(Role.SLAYER, 3):
+		art_left = maxf(0.0, art_left - 1.0)
+	if _has(Role.RANGER, 5):
+		art_left = maxf(0.0, art_left - 1.5)
 	if progression.skills[Skill.TAILWIND]:
 		progression.cooldowns[1] = 0.0
 	if progression.skills[Skill.SIPHON]:
@@ -311,7 +390,13 @@ func heal(amount: int) -> void:
 func take_damage(amount: int, _direction: Vector2 = Vector2.ZERO) -> void:
 	if invulnerable_left > 0.0 or health <= 0:
 		return
+	if arts.intercept(self, amount):
+		return
 	if blocking and not shield.is_empty() and guard >= 1.0 and amount > 0:
+		if _has(Role.GUARD, 4):
+			art_left = maxf(0.0, art_left - 1.0)
+		if _has(Role.BULWARK, 5):
+			_hit_enemies(46.0, 2, false)
 		guard = maxf(0.0, guard - maxi(1, amount - int(heavy_guard)))
 		blocking = guard >= 1.0
 		guard_delay = 1.0 if blocking else 2.0
@@ -331,6 +416,7 @@ func take_damage(amount: int, _direction: Vector2 = Vector2.ZERO) -> void:
 		player_defeated.emit()
 
 func _draw() -> void:
+	arts.draw(self)
 	if dash_time > 0.0:
 		for i in range(-2, 3):
 			var start := Vector2(0, -6) + facing.orthogonal() * i * 5

@@ -6,7 +6,7 @@ A top-down pixel-art action JRPG for Godot 4.8. Open [project.godot](project.god
 
 ## Saving and continuing
 
-Select **New Game** to begin or **Continue** to return to the last saved position. The title screen shows the saved hero, location, number of explored sectors, gold and local save time. Use the mouse or W/S and Enter. Starting a new journey asks for confirmation if a save exists.
+Select **New Game** and [choose a class](docs/choose-class.png) to begin or **Continue** to return to the last saved position. The title screen shows the saved hero, location, number of explored sectors, gold and local save time. Use the mouse or W/S and Enter. Starting a new journey asks for confirmation if a save exists.
 
 Press **Escape** during play to open the [pause menu](docs/pause.png). Choose **Resume**, **Save Game**, **Save and Return to Title** or **Save and Quit**. Escape closes an open conversation, inventory or map first.
 
@@ -22,23 +22,29 @@ One local slot alternates between `user://moonveil.sav` and `user://moonveil.bak
 
 1. Press **E** beside the guide at the starting square. Choose **Hidden paths** to mark the local search area.
 2. Walk left to the striped stall. Press **E** to talk, then choose **Trade**. The hero starts with 100 G. Buy three Moss Shards, two Slime Gels and one Briar Seed for 28 G.
-3. At the forge on the right, choose **Craft gear**. Make the Reed Saber, Moss Mail and Wind Pin. Open the bag with **I** and equip each item using **Enter**.
+3. At the forge on the right, choose **Craft gear**. For a sword class, make the Reed Saber, Moss Mail and Wind Pin. Other classes can skip the saber. Open the bag with **I** and equip each item using **Enter**.
 4. Walk east past the smith. Approach the glowing stones just southeast of the square and press **E** at the stairs. Press **M** underground to see the current floor.
 5. The western stairs lead back up. The eastern stairs lead down, then out from the third floor. Look for the chest near the last exit and press **E** to collect its contents.
 
 ## Equipment and combat classes
 
-Press **I**, then **Tab** to inspect [equipped items](docs/guard.png). The [bag preview](docs/archer.png) shows the class after a swap, the stat change and any item returned to your bag. Merchants sell every basic weapon type and both shields. Smiths can craft both shields.
+Choose one of seven classes before starting. **V** uses the signature move from level one. Press **L** to open [Class Arts](docs/mastery.png). Every class has two paths of three upgrades. You get one mastery point at level one and another each level through level six.
 
-| Class | Loadout | Play style |
+| Class | Signature move | Mastery paths |
 | --- | --- | --- |
-| Light Duelist | One-handed blade, no shield | Fast melee strikes |
-| Medium Guard | Oak Shield with light or no armor | Block while moving |
-| Heavy Guard | Tower Shield, Abyss Wall or any shield with armor granting at least 2 HP | Slower movement, reduced guard cost against strong hits |
-| Heavy Slayer | Two-handed greatsword | Wide, powerful swings |
-| Light Archer | Ash Bow | Quick arrows |
-| Medium Ranger | Twin Repeater | Two shots per attack |
-| Heavy Crossbowman | Iron Crossbow or Storm Bolt | Slow bolts that pierce two targets |
+| Light Duelist | Riposte counters a hit during a short parry window | Riposte / Fencing |
+| Medium Guard | Shield Rush charges through enemies with the Oak Shield | Vanguard / Buckler |
+| Heavy Guard | Bastion absorbs hits and reflects nearby damage | Citadel / Iron Will |
+| Heavy Slayer | Earthsplitter charges a greatsword slam | Quake / Fury |
+| Light Archer | Featherstep leaps backward and fires a fan of arrows | Skirmish / Marksman |
+| Medium Ranger | Powder Mine sets a proximity trap between repeater bursts | Demolition / Gunner |
+| Heavy Crossbowman | Siege Bolt pierces a line of enemies | Siege / Hunter |
+
+**Changing class** costs one Class Scroll. Buy one for 75 G from a merchant or find one in a final dungeon cache. Press **I**, use the scroll, choose a different class and confirm. Cancelling leaves the scroll in your bag. Gear alone cannot change your class.
+
+Each class retains its own level, XP, attributes, general skills, mastery and cooldowns. Unplayed classes start at level one. Items, money, quests and exploration are shared. Previous saves keep their progress in the class inferred from their equipped gear.
+
+Press **I**, then **Tab** to inspect [equipped items](docs/guard.png). The [bag](docs/archer.png) flags incompatible equipment. Changing class returns old weapons and shields to your bag and equips the strongest compatible items available, supplying basic equipment if needed. Armor and accessories stay equipped.
 
 Hold **B** or **Ctrl** to block. Release to regenerate guard. Breaking guard delays recovery for two seconds. Aim by facing your target. Ranged weapons assist aim within 45 degrees and cannot fire through walls.
 
@@ -75,7 +81,8 @@ Older saves retain inventory, encounters and previously earned progress. Revisit
 | B or Ctrl | Hold to block with a shield |
 | H | Quick heal |
 | Q | Open or close the journal. Tab switches active and completed quests |
-| C / K | Open stats or skills. Use WASD and Enter to upgrade |
+| V | Use your class ability |
+| C / K / L | Open stats, skills or class arts. Use WASD and Enter to upgrade |
 | F / R | Cast Cyclone or dash with Slipstream after learning them |
 | E | Talk, confirm dialogue, use stairs or open a chest |
 | I | Open or close your bag |
@@ -110,6 +117,8 @@ Monsters return and a fallen hero recovers in the current area. Dialogue, menus 
 Run from the project directory after Godot imports the assets.
 
 ```sh
+godot --headless --path . --script res://tests/class_journey.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/class_arts.gd
 godot --headless --path . --script res://tests/classes.gd
 godot --headless --path . --script res://tests/loadout_combat.gd
 godot --headless --path . --script res://tests/progression.gd

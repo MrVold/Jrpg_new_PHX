@@ -108,11 +108,13 @@ func _act(id: String) -> void:
 						break
 		"gear":
 			feedback_ok = inventory.unequip(inventory.SLOTS[selected])
-			feedback = "REMOVED " + label if feedback_ok else "THIS SLOT IS EMPTY"
+			feedback = "REMOVED " + label if feedback_ok else "THIS SLOT IS EMPTY" if id == "" else "CLASS GEAR / SWAP FROM BAG"
 		"bag":
 			feedback_ok = inventory.activate(id)
 			if data.get("type") == "equipment":
-				feedback = "EQUIPPED " + label if feedback_ok else "ALREADY EQUIPPED"
+				feedback = "EQUIPPED " + label if feedback_ok else "ALREADY EQUIPPED" if inventory.CLASSES.allows(inventory.class_id, id) else "REQUIRES A DIFFERENT CLASS"
+			elif id == "class_scroll":
+				feedback = ""
 			elif data.get("type") == "consumable":
 				feedback = "USED " + label
 			else:
@@ -264,8 +266,10 @@ func _detail() -> void:
 		_preview(id)
 	else:
 		ICON.draw_icon(self, Vector2(381, 63), data.color, data.icon, 3)
-		_text(248, 106, "CONSUMABLE" if data.get("type") == "consumable" else "MATERIAL", MUTED)
-		if data.get("type") == "consumable":
+		_text(248, 106, "CLASS CHANGE" if id == "class_scroll" else "CONSUMABLE" if data.get("type") == "consumable" else "MATERIAL", MUTED)
+		if id == "class_scroll":
+			_text(248, 119, "USE FROM BAG", READY)
+		elif data.get("type") == "consumable":
 			_text(248, 119, "RESTORE %d HP" % data.heal if data.has("heal") else "POTION", READY)
 		elif mode == "bag":
 			_text(248, 119, "IN BAG  %d" % inventory.count(id), READY)
@@ -320,6 +324,9 @@ func _worn(id: String) -> void:
 	_right(442, 151, str(data.rarity).to_upper(), data.color)
 	_text(248, 170, str(data.name).to_upper(), PALE)
 	_text(248, 184, _trait(id), MUTED)
+	if slot == "shield" or CATALOG.two_handed(id):
+		_text(248, 201, "CLASS GEAR / SWAP FROM BAG", GOLD)
+		return
 	_text(248, 201, "REMOVE", MUTED)
 	_right(442, 201, "%s -%d" % [STAT_NAMES[slot], _value(id, slot)], MISSING)
 
@@ -339,7 +346,9 @@ func _compare(id: String, slot: String) -> void:
 	_text(248, 165, "CLASS", MUTED)
 	_text(287, 165, inventory.preview_class(id).to_upper(), READY)
 	var other := _conflict(id)
-	if not other.is_empty():
+	if not inventory.CLASSES.allows(inventory.class_id, id):
+		_text(248, 181, "OTHER CLASS / USE CLASS SCROLL", MISSING)
+	elif not other.is_empty():
 		_text(248, 181, "RETURNS " + other.to_upper() + " TO BAG", MISSING)
 		_right(442, 181, "%s -%d" % [STAT_NAMES[other], _value(inventory.equipped(other), other)], MISSING)
 	elif id == current:

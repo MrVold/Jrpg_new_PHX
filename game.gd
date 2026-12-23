@@ -5,6 +5,7 @@ const SLOT := preload("res://saves/save_slot.gd")
 const PROGRESS := preload("res://saves/progress.gd")
 const AUTOSAVE_SECONDS := 30.0
 @onready var menu = $Overlay/Menu
+var picker = preload("res://menus/class_picker.gd").new()
 var slot = SLOT.new()
 var world
 var latest := {}
@@ -16,6 +17,9 @@ func _ready() -> void:
 	previous_auto_quit = get_tree().auto_accept_quit
 	get_tree().auto_accept_quit = false
 	menu.chosen.connect(_choose)
+	$Overlay.add_child(picker)
+	picker.cancelled.connect(_show_title)
+	picker.picked.connect(func(id: int): _start({}, id))
 	_show_title()
 
 func _exit_tree() -> void:
@@ -34,12 +38,22 @@ func _show_title() -> void:
 		message = "PREVIOUS SAVE RECOVERED" if slot.recovered else "SAVE UNREADABLE"
 	menu.show_page("title", latest, message, slot.damaged)
 
-func _start(data: Dictionary) -> void:
+func _select_class() -> void:
+	menu.hide()
+	picker.open()
+
+func _input(event: InputEvent) -> void:
+	if picker.visible and event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		picker.handle_key(event.physical_keycode if event.physical_keycode else event.keycode)
+
+func _start(data: Dictionary, class_id := 0) -> void:
 	menu.hide()
 	get_tree().paused = false
 	world = WORLD.instantiate()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	world.initial_state = data
+	world.start_class = class_id
 	add_child(world)
 	world.player.suppress_menu_attack = true
 	world.checkpoint_requested.connect(_checkpoint)
@@ -93,7 +107,7 @@ func _choose(action: String) -> void:
 				_start(latest)
 		"new":
 			if latest.is_empty() and not slot.damaged:
-				_start({})
+				_select_class()
 			else:
 				menu.show_page("confirm", latest)
 		"cancel":
@@ -102,7 +116,7 @@ func _choose(action: String) -> void:
 			else:
 				_pause()
 		"replace":
-			_start({})
+			_select_class()
 		"resume":
 			menu.hide()
 			world.player.suppress_menu_attack = true

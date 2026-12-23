@@ -1,6 +1,9 @@
 extends RefCounted
 
 signal changed
+signal scroll_requested
+const CLASSES := preload("res://player/classes.gd")
+var class_id := 0
 signal tonic_requested(kind: String)
 signal healing_requested(amount: int)
 const CATALOG := preload("res://loot/loot_catalog.gd")
@@ -77,7 +80,7 @@ func equipped(slot: String) -> String:
 
 func unequip(slot: String) -> bool:
 	var id := equipped(slot)
-	if id.is_empty():
+	if id.is_empty() or (slot == "weapon" and CATALOG.two_handed(id)) or slot == "shield":
 		return false
 	set("equipped_" + slot, "")
 	_adjust(id, 1)
@@ -88,6 +91,11 @@ func activate(id: String) -> bool:
 	if count(id) <= 0:
 		return false
 	var data := CATALOG.item(id)
+	if id == "class_scroll":
+		scroll_requested.emit()
+		return true
+	if not CLASSES.allows(class_id, id):
+		return false
 	if data.get("type") == "consumable":
 		remove_item(id)
 		if data.has("buff"):
@@ -103,14 +111,6 @@ func activate(id: String) -> bool:
 	_adjust(id, -1)
 	if not previous.is_empty():
 		_adjust(previous, 1)
-	# A two-handed weapon and a shield share the off hand. Return the conflict
-	# before emitting changed so the UI and save system see a single swap.
-	if CATALOG.two_handed(id) and equipped_shield:
-		_adjust(equipped_shield, 1)
-		equipped_shield = ""
-	elif data.slot == "shield" and CATALOG.two_handed(equipped_weapon):
-		_adjust(equipped_weapon, 1)
-		equipped_weapon = ""
 	set("equipped_" + str(data.slot), id)
 	changed.emit()
 	return true
@@ -125,23 +125,41 @@ func speed_bonus() -> int:
 	return int(CATALOG.item(equipped_accessory).get("speed", 0))
 
 func class_label() -> String:
-	return preview_class("")
+	return CLASSES.LABELS[class_id]
 
 func preview_class(id: String) -> String:
-	var candidate := CATALOG.item(id)
-	var slot: String = candidate.get("slot", "")
-	var weapon := id if slot == "weapon" else equipped_weapon
-	var armor := id if slot == "armor" else equipped_armor
-	var shield := id if slot == "shield" else equipped_shield
-	if slot == "shield" and CATALOG.two_handed(weapon):
-		weapon = ""
-	match CATALOG.item(weapon).get("kind", "sword"):
-		"bow": return "LIGHT ARCHER"
-		"repeater": return "MEDIUM RANGER"
-		"crossbow": return "HEAVY CROSSBOWMAN"
-		"greatsword": return "HEAVY SLAYER"
-	if shield.is_empty():
-		return "LIGHT DUELIST"
-	if CATALOG.item(armor).get("hp", 0) >= 2 or CATALOG.item(shield).guard >= 5:
-		return "HEAVY GUARD"
-	return "MEDIUM GUARD"
+	if CLASSES.allows(class_id, id):
+		return class_label()
+	return CLASSES.LABELS[CLASSES.infer(id, "", "")] if CATALOG.two_handed(id) else "GUARD" if CATALOG.item(id).slot == "shield" else "SWORD CLASS"
+
+# Return old gear and fit compatible items in one transaction. Supply a
+# starter when the player owns no matching item of equal or better quality.
+func _fit(previous: String, starter: String, stat: String) -> String:
+	if previous:
+		_adjust(previous, 1)
+	if starter.is_empty():
+		return ""
+	var best := ""
+	var score := int(CATALOG.item(starter)[stat]) - 1
+	for id in stacks:
+		var data := CATALOG.item(id)
+		if data.has(stat) and CLASSES.allows(class_id, id) and int(data[stat]) > score:
+			score = data[stat]
+			best = id
+	if best.is_empty():
+		return starter
+	_adjust(best, -1)
+	return best
+
+func adopt_class(id: int, use_scroll: bool) -> bool:
+	if not CLASSES.valid_id(id):
+		return false
+	if use_scroll:
+		if id == class_id or count("class_scroll") < 1:
+			return false
+		_adjust("class_scroll", -1)
+	class_id = id
+	equipped_weapon = _fit(equipped_weapon, CLASSES.WEAPONS[id], "bonus")
+	equipped_shield = _fit(equipped_shield, CLASSES.SHIELDS[id], "guard")
+	changed.emit()
+	return true

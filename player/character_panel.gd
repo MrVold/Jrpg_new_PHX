@@ -2,6 +2,8 @@ extends Control
 
 signal closed
 
+const CLASSES := preload("res://player/classes.gd")
+const ARTS := preload("res://player/class_arts.gd")
 const FONT := preload("res://art/pixel.fnt")
 const ART := preload("res://player/loadout_art.gd")
 const INK := Color("#142236")
@@ -46,9 +48,22 @@ const GLYPHS := [
 	[56, 16, 146, 124, 495, 124, 146, 16, 56],
 ]
 
+const CLASS_GLYPHS := [
+	[7, 1, 6, 5, 4, 2],
+	[3, 4, 6, 10, 7, 5],
+	[10, 2, 6, 5, 7, 8],
+	[10, 4, 2, 5, 1, 6],
+	[3, 4, 7, 1, 5, 8],
+	[0, 2, 11, 5, 4, 6],
+	[1, 4, 2, 3, 10, 8],
+]
+
 var hero
 var progress
-var tree_open := false
+enum Page { STATS, SKILLS, CLASS }
+const PAGE_KEYS := [KEY_C, KEY_K, KEY_L]
+var page := Page.STATS
+var mastery := 0
 var skill := 0
 var stat := 0
 var hint := ""
@@ -56,32 +71,45 @@ var hint := ""
 func open(player, skills: bool) -> void:
 	hero = player
 	progress = hero.progression
-	tree_open = skills
+	page = Page.SKILLS if skills else Page.STATS
 	hint = ""
 	show()
 	queue_redraw()
 
+func open_class(player) -> void:
+	open(player, false)
+	page = Page.CLASS
+
 func handle_key(key: Key) -> void:
 	hint = ""
-	if key == KEY_ESCAPE or key == (KEY_K if tree_open else KEY_C):
+	if key == KEY_ESCAPE or key == PAGE_KEYS[page]:
 		closed.emit()
 		return
-	if key in [KEY_C, KEY_K, KEY_TAB]:
-		tree_open = not tree_open
+	if key in PAGE_KEYS:
+		page = PAGE_KEYS.find(key) as Page
+	elif key == KEY_TAB:
+		page = ((page + 1) % PAGE_KEYS.size()) as Page
 	elif key in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		if tree_open:
+		if page == Page.CLASS:
+			if hero.class_id >= 0 and progress.learn_mastery(mastery):
+				hint = "LEARNED " + ARTS.NAMES[hero.class_id][mastery]
+		elif page == Page.SKILLS:
 			if progress.learn(skill):
 				hint = "LEARNED " + NAMES[skill]
 		elif progress.spend_stat(stat):
 			hint = STATS[stat] + " INCREASED"
-	elif tree_open:
-		var col := skill / 3
-		var row := skill % 3
+	elif page != Page.STATS:
+		var index := skill if page == Page.SKILLS else mastery
+		var col := index / 3
+		var row := index % 3
 		if key in [KEY_LEFT, KEY_A]: col -= 1
 		if key in [KEY_RIGHT, KEY_D]: col += 1
 		if key in [KEY_UP, KEY_W]: row -= 1
 		if key in [KEY_DOWN, KEY_S]: row += 1
-		skill = posmod(col, BRANCHES.size()) * 3 + posmod(row, 3)
+		if page == Page.CLASS:
+			mastery = posmod(col, 2) * 3 + posmod(row, 3)
+		else:
+			skill = posmod(col, BRANCHES.size()) * 3 + posmod(row, 3)
 	elif key in [KEY_UP, KEY_W, KEY_LEFT, KEY_A]:
 		stat = posmod(stat - 1, 3)
 	elif key in [KEY_DOWN, KEY_S, KEY_RIGHT, KEY_D]:
@@ -107,20 +135,67 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 480, 270), Color("#0c172cbd"))
 	_frame(Rect2(10, 8, 460, 254), EDGE, INK)
 	draw_rect(Rect2(15, 13, 450, 31), PANEL)
-	_text(24, 36, "SKILL TREE" if tree_open else "CHARACTER", GOLD, 16)
+	_text(24, 36, ["CHARACTER", "SKILL TREE", "CLASS ARTS"][page], GOLD, 16)
 	_text(202, 33, "LV %d" % progress.level)
 	_text(266, 33, "%d / %d XP" % [progress.xp, progress.next_xp()], AQUA)
-	var points: int = progress.skill_points if tree_open else progress.stat_points
+	var points: int = [progress.stat_points, progress.skill_points, progress.mastery_points][page]
 	_text(398, 33, "%d PT" % points if points == 1 else "%d PTS" % points, GOLD)
-	if tree_open:
+	if page == Page.CLASS:
+		_class_tree()
+	elif page == Page.SKILLS:
 		_tree()
 	else:
 		_stats()
 	draw_rect(Rect2(20, 235, 440, 1), EDGE)
-	_text(23, 251, "WASD SELECT", MUTED)
-	_text(123, 251, "ENTER LEARN" if tree_open else "ENTER RAISE", GOLD)
-	_text(255, 251, "TAB CHARACTER" if tree_open else "TAB SKILL TREE", MUTED)
+	_text(21, 251, "WASD MOVE", MUTED)
+	_text(91, 251, "ENTER RAISE" if page == Page.STATS else "ENTER LEARN", GOLD)
+	_text(175, 251, "TAB", PALE)
+	for i in PAGE_KEYS.size():
+		_text(204 + i * 64, 251, ["C STATS", "K SKILLS", "L CLASS"][i], AQUA if i == page else MUTED)
 	_text(397, 251, "ESC BACK", MUTED)
+
+func _class_tree() -> void:
+	var id: int = hero.class_id
+	if id < 0:
+		_text(90, 126, "USE A CLASS SCROLL FROM THE MERCHANT.", GOLD)
+		return
+	_text(23, 59, CLASSES.LABELS[id].to_upper(), AQUA)
+	_frame(Rect2(210, 47, 15, 15), GOLD, PANEL)
+	_text(215, 58, "V", GOLD)
+	_text(232, 59, ARTS.ACTIONS[id].to_upper(), GOLD)
+	var cooldown := "CD %sS" % str(ARTS.COOLDOWNS[id])
+	_text(394, 59, "%dS LEFT" % ceili(hero.art_left) if hero.art_left > 0 else cooldown, MUTED)
+	_text(23, 74, ARTS.DESCRIPTIONS[id].to_upper())
+	for branch in 2:
+		var x := 20 + branch * 224
+		var tint: Color = COLORS[branch]
+		var path: String = ARTS.PATHS[id][branch].to_upper()
+		for offset in [2, 163]:
+			draw_rect(Rect2(x + offset, 86, 51, 1), tint.darkened(0.45))
+		_text(x + 108 - path.length() * 3, 90, path, tint)
+		for tier in 3:
+			var i := branch * 3 + tier
+			var y := 95 + tier * 29
+			var known: bool = progress.mastery[i]
+			var unlocked: bool = tier == 0 or progress.mastery[i - 1]
+			var focus := i == mastery
+			if tier > 0:
+				draw_rect(Rect2(x + 16, y - 5, 2, 5), tint if unlocked else EDGE)
+			var color: Color = tint if unlocked else Color("#768c9f")
+			var fill := PANEL.lerp(tint, 0.18 if known else 0.0) if unlocked else Color("#1c2d40")
+			_frame(Rect2(x, y, 216, 24), GOLD if focus else tint if known else EDGE, fill)
+			if focus:
+				draw_rect(Rect2(x + 1, y + 1, 2, 22), GOLD)
+			_icon(CLASS_GLYPHS[id][i], x + 8, y + 3, color)
+			_text(x + 35, y + 16, ARTS.NAMES[id][i].to_upper(), PALE if unlocked else MUTED)
+			_text(x + 162, y + 16, "LEARNED" if known else "1 PT" if unlocked else "LOCKED", color)
+	var status := "LEARNED" if progress.mastery[mastery] else "ENTER TO LEARN" if progress.can_master(mastery) else "LEVEL UP FOR A POINT"
+	if mastery % 3 != 0 and not progress.mastery[mastery - 1]:
+		status = "REQUIRES " + ARTS.NAMES[id][mastery - 1].to_upper()
+	draw_rect(Rect2(20, 184, 440, 44), PANEL)
+	_text(30, 201, ARTS.NAMES[id][mastery].to_upper(), COLORS[mastery / 3])
+	_text(257, 201, hint.to_upper() if hint else status, GOLD)
+	_text(30, 219, ARTS.DETAILS[id][mastery].to_upper())
 
 func _tree() -> void:
 	for branch in BRANCHES.size():

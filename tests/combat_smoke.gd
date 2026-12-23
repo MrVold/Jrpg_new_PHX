@@ -16,6 +16,7 @@ func _run() -> void:
 	root.add_child(scene)
 	await physics_frame
 	var hero = scene.player
+	scene.inventory.unequip("weapon") # Check unarmed damage.
 	for enemy in get_nodes_in_group("enemies"):
 		enemy.set_physics_process(false)
 	scene._spawn_enemy(hero.position + Vector2(0, -24), 0)

@@ -47,6 +47,8 @@ func _close_game() -> void:
 func _prepare() -> void:
 	check(game.world == null and game.menu.visible and game.menu.selected == 1, "New game available, no save")
 	click_entry(1)
+	check(game.world == null and game.picker.visible, "Class selection precedes new game")
+	press(KEY_ENTER)
 	var world = game.world
 	var hero = world.player
 	await physics_frame
@@ -152,7 +154,9 @@ func _check_dungeon() -> void:
 	press(KEY_ENTER)
 	press(KEY_DOWN)
 	press(KEY_ENTER)
-	check(game.world.visited.size() == 1 and game.world.inventory.gold == 100 and game.world.inventory.equipped_weapon == "", "Confirmed new game resets progress")
+	check(game.picker.visible and game.world == null, "Overwrite waits for class choice")
+	press(KEY_ENTER)
+	check(game.world.visited.size() == 1 and game.world.inventory.gold == 100 and game.world.inventory.equipped_weapon == "trail_blade", "Confirmed new game resets progress")
 	# Damage only the newest generation in the isolated test directory.
 	var newest: String = game.slot.paths[game.slot.current]
 	var file := FileAccess.open(newest, FileAccess.WRITE)

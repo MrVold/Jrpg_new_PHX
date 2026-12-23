@@ -5,6 +5,10 @@ func _initialize() -> void:
 
 func _capture() -> void:
 	var scene = load("res://world/main.tscn").instantiate()
+	if "--guard" in OS.get_cmdline_user_args() or "--archer" in OS.get_cmdline_user_args():
+		scene.start_class = 2
+	if "--mastery" in OS.get_cmdline_user_args():
+		scene.start_class = 5
 	root.add_child(scene)
 	current_scene = scene
 	var zoom_map := "--map-zoom" in OS.get_cmdline_user_args()
@@ -16,10 +20,16 @@ func _capture() -> void:
 	var show_attack := "--attack" in OS.get_cmdline_user_args()
 	var showcase := "--showcase" in OS.get_cmdline_user_args()
 	var special := ""
-	for option in ["guard", "archer", "alchemy", "lord", "entrance", "depth-map", "dialogue", "shop", "workshop", "gear", "outfit", "skills", "stats", "quests", "offer", "boss"]:
+	for option in ["mastery", "guard", "archer", "alchemy", "lord", "entrance", "depth-map", "dialogue", "shop", "workshop", "gear", "outfit", "skills", "stats", "quests", "offer", "boss"]:
 		if "--" + option in OS.get_cmdline_user_args():
 			special = option
-	if special == "lord":
+	if special == "mastery":
+		scene.player.progression.award(450)
+		for index in [0, 3, 4]:
+			scene.player.progression.learn_mastery(index)
+		scene.character_panel.open_class(scene.player)
+		scene.character_panel.handle_key(KEY_DOWN)
+	elif special == "lord":
 		scene._enter_dungeon(42)
 		scene.dungeon._build_floor(3)
 		var lord = get_nodes_in_group("enemies").back()

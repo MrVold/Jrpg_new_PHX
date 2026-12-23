@@ -2,6 +2,11 @@ extends RefCounted
 
 # A shared five-colour palette keeps tiny icons legible in the field and menus.
 const SPRITES := {
+	"scroll": [
+		"   ##########", "  #********#g#", "  #*++++++*###", "  #*ggggg+*#",
+		"  #*++++++*#", "  #*gggg++*#", "  #*+++##+*#", "  #*++#gg#*#",
+		"  #*+++##+*#", " #########*#", "#ggggggggg##", " ##########"
+	],
 	"shield": [
 		"     ####", "  ###g**g###", " #ggg++++ggg#", " #g+++**+++g#", " #g++g**g++g#",
 		" #g+g*gg*g+g#", " #g.+g**g+.g#", " #g.++gg++.g#", "  #g.++++.g#",

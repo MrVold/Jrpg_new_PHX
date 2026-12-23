@@ -55,9 +55,9 @@ func _run() -> void:
 		press(KEY_DOWN)
 	press(KEY_ESCAPE)
 	press(KEY_I)
-	# The starter draught precedes all three crafted items alphabetically.
-	press(KEY_DOWN)
-	for i in range(3):
+	for id in ["moss_mail", "reed_saber", "wind_pin"]:
+		while world.inventory_panel.selected < world.inventory_panel.ids.find(id):
+			press(KEY_DOWN)
 		press(KEY_ENTER)
 	check(hero.attack_bonus == 1 and hero.max_health == 7 and hero.speed_bonus == 10, "All three gear effects")
 	check(not hero.armor.is_empty() and not hero.weapon.is_empty() and not hero.accessory.is_empty(), "Outfit active")

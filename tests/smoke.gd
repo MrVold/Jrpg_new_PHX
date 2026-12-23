@@ -47,6 +47,7 @@ func _run() -> void:
 	current_scene = scene
 	await physics_frame
 	var hero = scene.player
+	scene.inventory.unequip("weapon") # Check unarmed damage.
 	check(scene.remaining == scene.ENEMY_CAP, "Population initialized")
 	scene._spawn_enemy(hero.position + Vector2(0, -20), 0)
 	var slime = get_nodes_in_group("enemies").back()

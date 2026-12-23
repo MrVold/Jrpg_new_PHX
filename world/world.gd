@@ -2,6 +2,11 @@ extends Node2D
 
 signal checkpoint_requested
 const PROGRESS := preload("res://saves/progress.gd")
+const CLASSES := preload("res://player/classes.gd")
+const LEVELS := preload("res://player/progression.gd")
+var start_class := 0
+var class_history := {}
+var picker = preload("res://menus/class_picker.gd").new()
 var initial_state: Dictionary = {}
 
 const CATALOG := preload("res://world/island_catalog.gd")
@@ -97,6 +102,10 @@ func _ready() -> void:
 	player.player_defeated.connect(_on_player_defeated)
 	player.attack_started.connect(_play_sound.bind("swing"))
 	loot_rng.randomize()
+	$HUD.add_child(picker)
+	picker.picked.connect(_change_class)
+	picker.cancelled.connect(_cancel_change)
+	inventory.scroll_requested.connect(_open_class_picker)
 	inventory.healing_requested.connect(_drink_heal)
 	inventory.tonic_requested.connect(_drink_tonic)
 	inventory.changed.connect(_on_inventory_changed)
@@ -128,6 +137,8 @@ func _ready() -> void:
 	terrain.z_index = -3
 	$Coast.z_index = -2
 	if initial_state.is_empty():
+		player.set_class(start_class)
+		inventory.adopt_class(start_class, false)
 		inventory.add_item("healing_draught", 2)
 		_load_zone(CATALOG.START)
 	else:
@@ -155,6 +166,8 @@ func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 	$Coast.configure(zone)
 	exits.configure(zone)
 	zone_root = Node2D.new()
+	player.arts.active = 0.0
+	player.arts.flash = 0.0
 	player.projectile_root = zone_root
 	zone_root.y_sort_enabled = true
 	actors.add_child(zone_root)
@@ -318,6 +331,41 @@ func _end_dialogue() -> void:
 func _open_service(mode: String) -> void:
 	in_dialogue = false
 	_set_inventory_open(true, mode)
+
+func _open_class_picker() -> void:
+	if inventory.count("class_scroll") < 1:
+		return
+	var levels := {inventory.class_id: player.progression.level}
+	for id in class_history:
+		levels[id] = class_history[id].level
+	inventory_panel.hide()
+	inventory_open = true
+	_set_simulation_paused(true)
+	picker.open(inventory.class_id, levels)
+
+func _cancel_change() -> void:
+	picker.hide()
+	inventory_panel.show()
+
+func _change_class(id: int) -> void:
+	var previous: int = inventory.class_id
+	if previous == id or not CLASSES.valid_id(id) or inventory.count("class_scroll") < 1:
+		_cancel_change()
+		return
+	var hp: int = player.health
+	class_history[previous] = player.progression.snapshot()
+	var next: Dictionary = class_history.get(id, LEVELS.new().snapshot())
+	class_history.erase(id)
+	player.set_class(id)
+	player.progression.restore(next)
+	inventory.adopt_class(id, true)
+	player.health = mini(hp, player.max_health)
+	player.health_changed.emit(player.health, player.max_health)
+	picker.hide()
+	_set_inventory_open(false)
+	player.suppress_menu_attack = true
+	hud.show_notice("%s / LV %d" % [inventory.class_label(), player.progression.level])
+	checkpoint_requested.emit()
 
 func _open_quests(npc = null) -> void:
 	in_dialogue = false
@@ -541,7 +589,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
-		if character_panel.visible:
+		if picker.visible:
+			picker.handle_key(key)
+		elif character_panel.visible:
 			character_panel.handle_key(key)
 		elif quest_panel.visible:
 			quest_panel.handle_key(key)
@@ -567,10 +617,13 @@ func _input(event: InputEvent) -> void:
 			_quick_heal()
 		elif key == KEY_Q:
 			_open_quests()
+		elif key == KEY_L:
+			_set_simulation_paused(true)
+			character_panel.open_class(player)
 		elif key in [KEY_C, KEY_K]:
 			_set_simulation_paused(true)
 			character_panel.open(player, key == KEY_K)
-		elif key in [KEY_F, KEY_R]:
+		elif key in [KEY_F, KEY_R, KEY_V]:
 			player.activate_skill(key)
 		elif key == KEY_E and not dungeon_active:
 			_update_secret(player.position)
@@ -663,6 +716,8 @@ func _on_dungeon_exited() -> void:
 			if is_instance_valid(node):
 				node.add_to_group(group)
 	suspended_groups.clear()
+	player.arts.active = 0.0
+	player.arts.flash = 0.0
 	player.projectile_root = zone_root
 	dungeon_active = false
 	dungeon.queue_free()
@@ -675,6 +730,8 @@ func _on_dungeon_exited() -> void:
 	checkpoint_requested.emit()
 
 func _on_dungeon_floor_changed(level: int, total: int) -> void:
+	player.arts.active = 0.0
+	player.arts.flash = 0.0
 	player.projectile_root = dungeon.contents
 	hud.set_dungeon_mode(true, level, total)
 	hud.dungeon_name = dungeon.title
@@ -711,10 +768,11 @@ func _on_dungeon_treasure(id: int) -> void:
 	if claimed_treasures.has(id):
 		return
 	claimed_treasures[id] = true
+	inventory.add_item("class_scroll")
 	inventory.add_item("moon_blade")
 	inventory.add_item("greater_draught")
 	inventory.add_item("deep_sigil")
-	hud.show_notice("DEPTH CACHE COLLECTED")
+	hud.show_notice("DEPTH CACHE / CLASS SCROLL")
 
 func _drink_heal(amount: int) -> void:
 	player.heal(amount + int(player.progression.skills[player.Skill.REMEDY]))
