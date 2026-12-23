@@ -3,7 +3,7 @@ extends Control
 signal chosen(action: String)
 
 const FONT: Font = preload("res://art/pixel.fnt")
-const ART := preload("res://player/hero_art.gd")
+const ART := preload("res://player/loadout_art.gd")
 const ITEMS := preload("res://loot/loot_catalog.gd")
 const PROGRESS := preload("res://saves/progress.gd")
 const SKY := preload("res://menus/night_coast.gd")
@@ -123,7 +123,7 @@ func _title_scene() -> void:
 		draw_rect(Rect2(x, y, 2, 2), Color(GOLD, 0.6 + 0.4 * sin(phase)))
 	ART.draw_hero(self, Vector2.UP, 0, clock, false, false,
 		ITEMS.item(save_data.get("weapon", "")), ITEMS.item(save_data.get("armor", "")),
-		ITEMS.item(save_data.get("accessory", "")), Vector2(302, 190))
+		ITEMS.item(save_data.get("accessory", "")), Vector2(302, 190), 1, ITEMS.item(save_data.get("shield", "")))
 	for x in range(0, 262, 2):
 		draw_rect(Rect2(x, 0, 2, 270), Color(INK, 0.76 * (1.0 - smoothstep(128, 262, x))))
 	for y in [65, 63]:

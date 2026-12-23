@@ -14,6 +14,17 @@ const ITEMS := {
 	"echo_fragment": {"name": "Echo Fragment", "rarity": "Rare", "color": Color("#a49add"), "icon": "crystal", "description": "A fragment that hums with a distant echo."},
 }
 const EQUIPMENT := {
+	"might_tonic": {"name": "Might Tonic", "rarity": "Rare", "color": Color("#ffad67"), "icon": "potion", "description": "+2 damage for 30s. Replaces tonic.", "type": "consumable", "buff": "might"},
+	"haste_tonic": {"name": "Haste Tonic", "rarity": "Rare", "color": Color("#8bffbd"), "icon": "potion", "description": "+30 speed for 30s. Replaces tonic.", "type": "consumable", "buff": "haste"},
+	"oak_shield": {"name": "Oak Shield", "rarity": "Uncommon", "color": Color("#9bdebc"), "icon": "shield", "description": "Medium guard. Hold B to block.", "type": "equipment", "slot": "shield", "kind": "shield", "guard": 3},
+	"tower_shield": {"name": "Tower Shield", "rarity": "Rare", "color": Color("#93b7da"), "icon": "shield", "description": "Heavy guard. Hold B to block.", "type": "equipment", "slot": "shield", "kind": "shield", "guard": 6},
+	"ash_bow": {"name": "Ash Bow", "rarity": "Uncommon", "color": Color("#b3d979"), "icon": "bow", "description": "Quick arrows. Two hands.", "type": "equipment", "slot": "weapon", "kind": "bow", "bonus": 1},
+	"twin_bow": {"name": "Twin Repeater", "rarity": "Rare", "color": Color("#62d2b7"), "icon": "crossbow", "description": "Two quick shots. Two hands.", "type": "equipment", "slot": "weapon", "kind": "repeater", "bonus": 0},
+	"iron_crossbow": {"name": "Iron Crossbow", "rarity": "Rare", "color": Color("#ecab75"), "icon": "crossbow", "description": "Piercing bolts. Two hands.", "type": "equipment", "slot": "weapon", "kind": "crossbow", "bonus": 4},
+	"iron_brand": {"name": "Iron Brand", "rarity": "Rare", "color": Color("#c7badf"), "icon": "greatsword", "description": "Heavy sweep. Two hands.", "type": "equipment", "slot": "weapon", "kind": "greatsword", "bonus": 4},
+	"solar_brand": {"name": "Solar Brand", "rarity": "Legendary", "color": Color("#ffd079"), "icon": "greatsword", "description": "Sunbreaker greatsword. Two hands.", "type": "equipment", "slot": "weapon", "kind": "greatsword", "bonus": 6},
+	"abyss_wall": {"name": "Abyss Wall", "rarity": "Legendary", "color": Color("#69dfdc"), "icon": "shield", "description": "Sentinel shield. Hold B to block.", "type": "equipment", "slot": "shield", "kind": "shield", "guard": 9},
+	"storm_bolt": {"name": "Storm Bolt", "rarity": "Legendary", "color": Color("#dda4ff"), "icon": "crossbow", "description": "Oracle crossbow. Two hands.", "type": "equipment", "slot": "weapon", "kind": "crossbow", "bonus": 6},
 	"ember_fang": {"name": "Ember Fang", "rarity": "Epic", "color": Color("#ff915f"), "icon": "blade", "description": "A sword won from the Ember Knight.", "type": "equipment", "slot": "weapon", "bonus": 3},
 	"reef_shell": {"name": "Reef Shell", "rarity": "Epic", "color": Color("#62e2ce"), "icon": "armor", "description": "Living coral from the Reef Titan.", "type": "equipment", "slot": "armor", "hp": 3},
 	"veil_crown": {"name": "Veil Crown", "rarity": "Epic", "color": Color("#d7a2ff"), "icon": "crown", "description": "The Veil Queen wore this in flight.", "type": "equipment", "slot": "accessory", "speed": 22},
@@ -41,11 +52,15 @@ const RECIPES := {
 	"dusk_band": {"moth_dust": 2, "thorn_pollen": 1, "briar_seed": 1},
 	"star_cleaver": {"deep_sigil": 2, "warden_core": 2, "echo_fragment": 2},
 	"sun_guard": {"deep_sigil": 1, "thorn_pollen": 2, "warden_core": 3},
+	"oak_shield": {"moss_shard": 2, "briar_seed": 1},
+	"tower_shield": {"warden_core": 1, "moss_shard": 3},
 	"star_crown": {"deep_sigil": 1, "moth_dust": 3, "wisp_essence": 2},
 }
 const SHOP := {
 	"moss_shard": 4, "slime_gel": 4, "briar_seed": 8, "tide_pearl": 10,
-	"healing_draught": 9, "greater_draught": 19, "trail_blade": 26
+	"healing_draught": 9, "greater_draught": 19, "trail_blade": 26,
+	"might_tonic": 14, "haste_tonic": 14,
+	"oak_shield": 20, "tower_shield": 42, "ash_bow": 28, "twin_bow": 36, "iron_crossbow": 48, "iron_brand": 46
 }
 const SOURCES := {
 	"moss_shard": "MERCHANTS OR SLIMES",
@@ -61,6 +76,8 @@ const SOURCES := {
 	"astral_relic": "RARE MONSTER DROPS"
 }
 const SELL_PRICES := {
+	"might_tonic": 7, "haste_tonic": 7,
+	"oak_shield": 10, "tower_shield": 21, "ash_bow": 14, "twin_bow": 18, "iron_crossbow": 24, "iron_brand": 23, "solar_brand": 100, "abyss_wall": 100, "storm_bolt": 100,
 	"ember_fang": 48, "reef_shell": 50, "veil_crown": 42,
 	"moss_shard": 2, "slime_gel": 2, "briar_seed": 4, "tide_pearl": 5,
 	"moth_dust": 5, "wisp_essence": 8, "thorn_pollen": 8, "echo_fragment": 8,
@@ -80,7 +97,8 @@ const TABLES := {
 	6: [["tide_pearl", 60], ["moss_shard", 28], ["wisp_essence", 10], ["astral_relic", 2]],
 	7: [["echo_fragment", 55], ["wisp_essence", 28], ["deep_sigil", 15], ["astral_relic", 2]],
 }
-const BOSS_DROPS := {8: "ember_fang", 9: "reef_shell", 10: "veil_crown"}
+const BOSS_DROPS := {8: "ember_fang", 9: "reef_shell", 10: "veil_crown",
+	11: "solar_brand", 12: "abyss_wall", 13: "storm_bolt"}
 
 static func roll(species: int, rng: RandomNumberGenerator, _depth: int = 0) -> String:
 	if BOSS_DROPS.has(species):
@@ -95,6 +113,9 @@ static func roll(species: int, rng: RandomNumberGenerator, _depth: int = 0) -> S
 
 static func item(id: String) -> Dictionary:
 	return ITEMS.get(id, EQUIPMENT.get(id, {}))
+
+static func two_handed(id: String) -> bool:
+	return item(id).get("kind", "") in ["bow", "repeater", "crossbow", "greatsword"]
 
 static func has_item(id: String) -> bool:
 	return ITEMS.has(id) or EQUIPMENT.has(id)

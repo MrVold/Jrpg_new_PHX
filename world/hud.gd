@@ -165,6 +165,12 @@ func _draw() -> void:
 			_box(Rect2(x, 52, width, 16))
 			_text(Vector2(x + 6, 64), label, MUTED if seconds else aqua)
 			x += width + 2
+		if not hero.shield.is_empty():
+			_box(Rect2(7, 211, 93, 19))
+			_text(Vector2(14, 224), "B BLOCK %d/%d" % [int(hero.guard), hero.shield.guard], GOLD if hero.blocking else aqua)
+		if hero.buff_left > 0:
+			_box(Rect2(388, 211, 85, 19))
+			_text(Vector2(397, 224), "%s %dS" % [hero.buff_kind.to_upper(), ceili(hero.buff_left)], aqua)
 	if dungeon_mode:
 		_draw_dungeon_minimap()
 	else:

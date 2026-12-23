@@ -6,7 +6,8 @@ signal enemy_spawned(enemy)
 signal treasure_found(id: int)
 const ENEMY := preload("res://enemies/enemy.tscn")
 const SPECIES_COUNT := preload("res://enemies/enemy.gd").SPECIES_COUNT
-const BOSS_COUNT := preload("res://enemies/enemy.gd").TOTAL_SPECIES - SPECIES_COUNT
+const FIRST_LORD := preload("res://enemies/enemy.gd").FIRST_LORD
+const BOSS_COUNT := preload("res://enemies/enemy.gd").TOTAL_SPECIES - FIRST_LORD
 const BOLT := preload("res://enemies/wisp_bolt.tscn")
 const BRAZIER := preload("res://dungeons/brazier.gd")
 const FLOORS := 3
@@ -102,7 +103,7 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 		if saved_area.is_empty():
 			mob.species = (i + number + entrance_id) % SPECIES_COUNT
 			if number == FLOORS and i == spawn_x.size() - 1:
-				mob.species = SPECIES_COUNT + posmod(entrance_id + 1, BOSS_COUNT)
+				mob.species = FIRST_LORD + posmod(entrance_id + 1, BOSS_COUNT)
 			mob.position = Vector2(spawn_x[i], 285 if i % 2 == 0 else 355)
 		else:
 			mob.species = inhabitants[i][0]

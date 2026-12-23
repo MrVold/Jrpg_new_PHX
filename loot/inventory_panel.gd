@@ -2,7 +2,7 @@ extends Control
 
 const CATALOG := preload("res://loot/loot_catalog.gd")
 const ICON := preload("res://loot/item_icon.gd")
-const HERO := preload("res://player/hero_art.gd")
+const HERO := preload("res://player/loadout_art.gd")
 const FONT: Font = preload("res://art/pixel.fnt")
 const INK := Color("#172536")
 const PANEL := Color("#23394a")
@@ -13,6 +13,15 @@ const MUTED := Color("#acc8c4")
 const READY := Color("#91e2ba")
 const MISSING := Color("#ff9d90")
 const VISIBLE_ROWS := 7
+const SLOT_ICONS := {"weapon": "blade", "armor": "armor", "accessory": "pin", "shield": "shield"}
+const STAT_KEYS := {"weapon": "bonus", "armor": "hp", "accessory": "speed", "shield": "guard"}
+const STAT_NAMES := {"weapon": "ATK", "armor": "HP", "accessory": "SPD", "shield": "GUARD"}
+const TRAITS := {
+	"bow": "QUICK ARROWS", "crossbow": "PIERCING BOLTS",
+	"repeater": "TWO SHOTS PER ATTACK", "greatsword": "HEAVY SWEEP",
+	"shield": "HOLD B / CTRL TO BLOCK", "sword": "ONE HANDED SWORD",
+	"armor": "INCREASES MAX HP", "accessory": "INCREASES MOVE SPEED"
+}
 const TITLES := {"bag": "INVENTORY", "gear": "INVENTORY", "buy": "TRADING POST", "sell": "TRADING POST", "craft": "WORKSHOP"}
 const ACTIONS := {"bag": "USE / EQUIP", "gear": "REMOVE", "buy": "BUY", "sell": "SELL", "craft": "CRAFT"}
 
@@ -149,12 +158,20 @@ func _draw() -> void:
 	elif mode in ["buy", "sell"]:
 		_text(29, 229, "PRICES ARE FOR ONE ITEM. EQUIPPED GEAR STAYS WITH YOU.", MUTED)
 	else:
-		_text(29, 229, "ATTACK +%d     MAX HP +%d     SPEED +%d" % [inventory.attack_bonus(), inventory.health_bonus(), inventory.speed_bonus()], READY)
+		_text(29, 229, "GEAR BONUSES" if mode == "gear" else inventory.class_label().to_upper(), GOLD)
+		var guard := _value(inventory.equipped_shield, "shield")
+		_right(451, 229, "ATK +%d   HP +%d   SPD +%d   GUARD %d" % [inventory.attack_bonus(), inventory.health_bonus(), inventory.speed_bonus(), guard], READY)
 	_box(26, 235, 428, 1, EDGE)
 	_text(29, 249, "W/S SELECT", PALE)
 	if mode != "craft":
 		_text(108, 249, "A/D TABS", PALE)
-	_text(184, 249, "ENTER " + ACTIONS[mode], GOLD)
+	var action: String = ACTIONS[mode]
+	if mode == "bag" and not ids.is_empty():
+		action = {"equipment": "EQUIP", "consumable": "USE"}.get(CATALOG.item(ids[selected]).get("type", ""), "")
+	if mode == "gear" and ids[selected].is_empty():
+		action = ""
+	if not action.is_empty():
+		_text(184, 249, "ENTER " + action, GOLD)
 	_right(451, 249, "ESC CLOSE", PALE)
 
 func _list() -> void:
@@ -169,6 +186,10 @@ func _list() -> void:
 			_text(x + 14, 65, str(tabs[i]).to_upper(), PALE if active else MUTED)
 			if active:
 				_box(x, 69, 54, 1, GOLD)
+	if mode == "gear":
+		_right(224, 66, "EQUIPPED", READY)
+		_slots()
+		return
 	_right(224, 66, "%d / %d" % [selected + 1 if not ids.is_empty() else 0, ids.size()], MUTED)
 	var first := clampi(selected - 3, 0, maxi(0, ids.size() - VISIBLE_ROWS))
 	for row in range(VISIBLE_ROWS):
@@ -180,9 +201,6 @@ func _list() -> void:
 		if index == selected:
 			_box(27, y, 3, 19, GOLD)
 		var id := ids[index]
-		if id.is_empty():
-			_text(53, y + 13, str(inventory.SLOTS[index]).to_upper() + " / EMPTY", MUTED)
-			continue
 		var data := CATALOG.item(id)
 		ICON.draw_icon(self, Vector2(33, y + 1), data.color, data.icon)
 		_text(53, y + 13, str(data.name).to_upper(), PALE)
@@ -195,7 +213,6 @@ func _list() -> void:
 				var available: bool = inventory.can_craft(id)
 				value = "READY" if available else "NEED"
 				tint = READY if available else MUTED
-			"gear": value = str(data.slot).to_upper()
 			_: value = str(inventory.count(id))
 		_right(222, y + 13, value, tint)
 	if ids.size() > VISIBLE_ROWS:
@@ -203,38 +220,58 @@ func _list() -> void:
 		var h := int(139.0 * VISIBLE_ROWS / ids.size())
 		_box(230, 75 + int(float(first) * (139 - h) / (ids.size() - VISIBLE_ROWS)), 2, h, GOLD)
 
+func _value(id: String, slot: String) -> int:
+	return int(CATALOG.item(id).get(STAT_KEYS[slot], 0))
+
+func _trait(id: String) -> String:
+	var item := CATALOG.item(id)
+	return TRAITS.get(item.get("kind", "sword" if item.slot == "weapon" else item.slot), "")
+
+func _slots() -> void:
+	for index in range(ids.size()):
+		var y := 75 + index * 35
+		var slot: String = inventory.SLOTS[index]
+		var id := ids[index]
+		var data := CATALOG.item(id)
+		var active := selected == index
+		var tint: Color = data.get("color", EDGE)
+		_box(27, y, 201, 33, Color("#365858") if active else INK)
+		if active:
+			_box(27, y, 3, 33, GOLD)
+		_box(34, y + 4, 25, 25, tint)
+		_box(35, y + 5, 23, 23, PANEL)
+		ICON.draw_icon(self, Vector2(38, y + 8), tint, data.get("icon", SLOT_ICONS[slot]))
+		_text(66, y + 13, slot.to_upper(), GOLD if active else MUTED)
+		_text(66, y + 26, str(data.get("name", "Empty")).to_upper(), MUTED if id.is_empty() else PALE)
+		if not id.is_empty():
+			_right(221, y + 13, "%s +%d" % [STAT_NAMES[slot], _value(id, slot)], READY)
+
 func _detail() -> void:
 	_box(237, 53, 216, 161, INK)
 	if ids.is_empty():
 		_text(249, 80, "YOUR BAG IS EMPTY", MUTED)
 		return
 	var id := ids[selected]
-	if id.is_empty():
-		_text(249, 80, "NO " + str(inventory.SLOTS[selected]).to_upper() + " EQUIPPED", MUTED)
-		_text(249, 100, "EQUIP AN ITEM FROM YOUR BAG.", PALE)
+	if mode == "gear":
+		_worn(id)
 		return
 	var data := CATALOG.item(id)
 	_text(248, 71, str(data.name).to_upper(), PALE)
 	_text(248, 86, str(data.rarity).to_upper(), data.color)
 	if data.get("type") == "equipment":
-		_text(248, 106, str(data.slot).to_upper(), MUTED)
-		var effect := ""
-		match data.slot:
-			"weapon": effect = "ATTACK +%d" % data.bonus
-			"armor": effect = "MAX HP +%d" % data.hp
-			"accessory": effect = "SPEED +%d" % data.speed
-		_text(248, 119, effect, READY)
-		_preview(data)
+		_text(248, 106, "TWO HANDED" if CATALOG.two_handed(id) else str(data.slot).to_upper(), MUTED)
+		_text(248, 119, "%s +%d" % [STAT_NAMES[data.slot], _value(id, data.slot)], READY)
+		_preview(id)
 	else:
 		ICON.draw_icon(self, Vector2(381, 63), data.color, data.icon, 3)
 		_text(248, 106, "CONSUMABLE" if data.get("type") == "consumable" else "MATERIAL", MUTED)
 		if data.get("type") == "consumable":
-			_text(248, 119, "RESTORE %d HP" % data.heal, READY)
+			_text(248, 119, "RESTORE %d HP" % data.heal if data.has("heal") else "POTION", READY)
 		elif mode == "bag":
 			_text(248, 119, "IN BAG  %d" % inventory.count(id), READY)
 		else:
 			_text(248, 119, "FOR CRAFTING" if id != "astral_relic" else "TREASURE", READY)
-	_box(248, 134, 194, 1, EDGE)
+	_box(248, 137, 194, 1, EDGE)
 	if mode == "craft":
 		_text(248, 147, "MATERIALS", GOLD)
 		_right(442, 147, "HAVE / NEED", MUTED)
@@ -247,6 +284,8 @@ func _detail() -> void:
 			_text(267, y, str(item.name).to_upper(), PALE)
 			_right(442, y, "%d / %d" % [have, recipe[mat]], READY if have >= recipe[mat] else MISSING)
 			y += 18
+	elif data.get("type") == "equipment" and mode in ["bag", "buy"]:
+		_compare(id, data.slot)
 	else:
 		var line := ""
 		var y := 151
@@ -261,14 +300,65 @@ func _detail() -> void:
 			_text(248, 201, "OWNED  %d" % inventory.count(id), MUTED)
 			var price: int = CATALOG.SHOP[id] if mode == "buy" else CATALOG.SELL_PRICES[id]
 			_right(442, 201, "%s  %d G" % [mode.to_upper(), price], MISSING if mode == "buy" and price > inventory.gold else GOLD)
-		elif data.get("type") == "equipment":
-			_text(248, 201, "EQUIPPED" if inventory.equipped(data.slot) == id else "OUTFIT PREVIEW", GOLD)
 		else:
 			_text(248, 201, "SELL VALUE  %d G" % CATALOG.SELL_PRICES[id], GOLD)
 
-func _preview(data: Dictionary) -> void:
+func _worn(id: String) -> void:
+	var slot: String = inventory.SLOTS[selected]
+	var data := CATALOG.item(id)
+	_text(248, 72, "CURRENT CLASS", GOLD)
+	_text(248, 88, inventory.class_label().to_upper(), PALE)
+	var has_shield: bool = not inventory.equipped_shield.is_empty()
+	_text(248, 108, "B / CTRL BLOCK" if has_shield else "NO SHIELD", READY if has_shield else MUTED)
+	_preview("")
+	_box(248, 137, 194, 1, EDGE)
+	_text(248, 151, slot.to_upper(), GOLD)
+	if id.is_empty():
+		_text(248, 170, "EMPTY SLOT", MUTED)
+		_text(248, 201, "EQUIP FROM THE BAG TAB.", PALE)
+		return
+	_right(442, 151, str(data.rarity).to_upper(), data.color)
+	_text(248, 170, str(data.name).to_upper(), PALE)
+	_text(248, 184, _trait(id), MUTED)
+	_text(248, 201, "REMOVE", MUTED)
+	_right(442, 201, "%s -%d" % [STAT_NAMES[slot], _value(id, slot)], MISSING)
+
+func _conflict(id: String) -> String:
+	if CATALOG.two_handed(id) and not inventory.equipped_shield.is_empty():
+		return "shield"
+	if CATALOG.item(id).get("slot") == "shield" and CATALOG.two_handed(inventory.equipped_weapon):
+		return "weapon"
+	return ""
+
+func _compare(id: String, slot: String) -> void:
+	var current: String = inventory.equipped(slot)
+	var delta := _value(id, slot) - _value(current, slot)
+	_text(248, 149, "WORN", MUTED)
+	_text(281, 149, str(CATALOG.item(current).get("name", "Empty")).to_upper(), PALE)
+	_right(442, 149, "%s %+d" % [STAT_NAMES[slot], delta], READY if delta > 0 else MISSING if delta < 0 else MUTED)
+	_text(248, 165, "CLASS", MUTED)
+	_text(287, 165, inventory.preview_class(id).to_upper(), READY)
+	var other := _conflict(id)
+	if not other.is_empty():
+		_text(248, 181, "RETURNS " + other.to_upper() + " TO BAG", MISSING)
+		_right(442, 181, "%s -%d" % [STAT_NAMES[other], _value(inventory.equipped(other), other)], MISSING)
+	elif id == current:
+		_text(248, 181, "ALREADY EQUIPPED", GOLD)
+	else:
+		_text(248, 181, _trait(id), MUTED)
+	if mode == "buy":
+		_text(248, 201, "OWNED  %d" % inventory.count(id), MUTED)
+		var price: int = CATALOG.SHOP[id]
+		_right(442, 201, "BUY  %d G" % price, MISSING if price > inventory.gold else GOLD)
+	else:
+		_text(248, 201, "EQUIP PREVIEW", GOLD)
+
+func _preview(id: String) -> void:
 	var outfit := {}
+	var data := CATALOG.item(id)
+	var removed := _conflict(id)
 	for slot: String in inventory.SLOTS:
-		outfit[slot] = data if data.slot == slot else CATALOG.item(inventory.equipped(slot))
-	HERO.draw_hero(self, Vector2.DOWN, 0, 0, false, false,
-		outfit.weapon, outfit.armor, outfit.accessory, Vector2(397, 106), 2)
+		outfit[slot] = {} if removed == slot else data if data.get("slot") == slot else CATALOG.item(inventory.equipped(slot))
+	var ranged: bool = outfit.weapon.get("kind") in ["bow", "crossbow", "repeater"]
+	HERO.draw_hero(self, Vector2.RIGHT if ranged else Vector2.DOWN, 0, 0, false, false,
+		outfit.weapon, outfit.armor, outfit.accessory, Vector2(391 if ranged else 403, 106), 2, outfit.shield)

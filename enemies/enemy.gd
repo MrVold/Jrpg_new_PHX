@@ -4,17 +4,20 @@ signal defeated
 signal damaged
 signal cast_requested(origin: Vector2, direction: Vector2)
 
-enum Species { SLIME, PROWLER, WISP, WARDEN, MOTH, BLOOM, CRAB, SHADE, EMBER_KNIGHT, REEF_TITAN, VEIL_QUEEN }
+enum Species { SLIME, PROWLER, WISP, WARDEN, MOTH, BLOOM, CRAB, SHADE, EMBER_KNIGHT, REEF_TITAN, VEIL_QUEEN, SUNBREAKER, ABYSS_SENTINEL, STORM_ORACLE }
 const SPECIES_COUNT := 8
-const TOTAL_SPECIES := 11
-const BOSS_NAMES := ["EMBER KNIGHT", "REEF TITAN", "VEIL QUEEN"]
-const BOSS_TINTS := [Color("#ff915f"), Color("#62e2ce"), Color("#d7a2ff")]
+const FIRST_LORD := Species.SUNBREAKER
+const TOTAL_SPECIES := 14
+const LORD := preload("res://enemies/dungeon_lord.gd")
+var lord
+const BOSS_NAMES := ["EMBER KNIGHT", "REEF TITAN", "VEIL QUEEN", "SUNBREAKER", "ABYSS SENTINEL", "STORM ORACLE"]
+const BOSS_TINTS := [Color("#ff915f"), Color("#62e2ce"), Color("#d7a2ff"), Color("#ffbe49"), Color("#4ebae9"), Color("#f472c0")]
 const BOSS_ART := preload("res://enemies/boss_art.gd")
 const CHARGE_SPEED := 250.0
 const CHARGE_TIME := 0.46
 const SLAM_RADIUS := 55.0
 const ART := preload("res://enemies/monster_art.gd")
-@export_enum("Slime", "Briar Prowler", "Gloam Wisp", "Stone Warden", "Moon Moth", "Thorn Bloom", "Tide Pincer", "Echo Shade", "Ember Knight", "Reef Titan", "Veil Queen") var species: int = Species.SLIME
+@export_enum("Slime", "Briar Prowler", "Gloam Wisp", "Stone Warden", "Moon Moth", "Thorn Bloom", "Tide Pincer", "Echo Shade", "Ember Knight", "Reef Titan", "Veil Queen", "Sunbreaker", "Abyss Sentinel", "Storm Oracle") var species: int = Species.SLIME
 var charge_connected := false
 var max_health := 3
 var health := 3
@@ -33,7 +36,9 @@ var windup_time := 0.0
 var fan_angles: Array[float] = []
 
 func _ready() -> void:
-	max_health = [3, 4, 3, 7, 3, 5, 5, 4, 20, 24, 18][species]
+	max_health = [3, 4, 3, 7, 3, 5, 5, 4, 20, 24, 18, 46, 54, 40][species]
+	if species >= FIRST_LORD:
+		lord = LORD.new()
 	health = max_health
 	flank_sign = 1.0 if int(position.x + position.y) % 2 == 0 else -1.0
 	add_to_group("enemies")
@@ -52,6 +57,8 @@ func _physics_process(delta: float) -> void:
 		var distance := offset.length()
 		var toward := offset.normalized()
 		match species:
+			Species.SUNBREAKER, Species.ABYSS_SENTINEL, Species.STORM_ORACLE:
+				desired = lord.motion(self, distance, toward)
 			Species.EMBER_KNIGHT, Species.REEF_TITAN, Species.VEIL_QUEEN:
 				desired = _boss_motion(distance, toward)
 			Species.SLIME:
@@ -344,6 +351,9 @@ func take_damage(amount: int, direction: Vector2 = Vector2.ZERO) -> void:
 func _draw() -> void:
 	if species >= SPECIES_COUNT:
 		var index := species - SPECIES_COUNT
+		if lord:
+			lord.draw(self, BOSS_NAMES[index], BOSS_TINTS[index])
+			return
 		BOSS_ART.draw_boss(self, index, BOSS_NAMES[index], BOSS_TINTS[index])
 		return
 	ART.draw_species(self, species, age, ai_state, aim_dir, hurt_timer > 0)

@@ -16,17 +16,35 @@ func _capture() -> void:
 	var show_attack := "--attack" in OS.get_cmdline_user_args()
 	var showcase := "--showcase" in OS.get_cmdline_user_args()
 	var special := ""
-	for option in ["entrance", "depth-map", "dialogue", "shop", "workshop", "gear", "outfit", "skills", "stats", "quests", "offer", "boss"]:
+	for option in ["guard", "archer", "alchemy", "lord", "entrance", "depth-map", "dialogue", "shop", "workshop", "gear", "outfit", "skills", "stats", "quests", "offer", "boss"]:
 		if "--" + option in OS.get_cmdline_user_args():
 			special = option
-	if special in ["skills", "stats"]:
+	if special == "lord":
+		scene._enter_dungeon(42)
+		scene.dungeon._build_floor(3)
+		var lord = get_nodes_in_group("enemies").back()
+		scene.player.position = lord.position - Vector2(70, 0)
+		scene.player.get_node("Camera2D").reset_smoothing()
+		scene.hud.notice_left = 0
+	elif special in ["guard", "archer"]:
+		for id in ["ember_fang", "sun_guard", "wind_pin", "tower_shield"]:
+			scene.inventory.add_item(id)
+			scene.inventory.activate(id)
+		scene.inventory.add_item("ash_bow")
+		scene._set_inventory_open(true)
+		if special == "guard":
+			scene.inventory_panel.handle_key(KEY_RIGHT)
+			scene.inventory_panel.handle_key(KEY_UP)
+	elif special in ["skills", "stats", "alchemy"]:
 		var progress = scene.player.progression
 		progress.award(770)
 		for index in [0, 1, 3, 6]:
 			progress.learn(index)
 		for index in [0, 1, 1, 2]:
 			progress.spend_stat(index)
-		scene.character_panel.open(scene.player, special == "skills")
+		scene.character_panel.open(scene.player, special != "stats")
+		if special == "alchemy":
+			scene.character_panel.handle_key(KEY_LEFT)
 		scene.character_panel.handle_key(KEY_DOWN)
 	elif special == "quests":
 		for npc in scene.villagers:

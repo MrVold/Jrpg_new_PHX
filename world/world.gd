@@ -97,7 +97,8 @@ func _ready() -> void:
 	player.player_defeated.connect(_on_player_defeated)
 	player.attack_started.connect(_play_sound.bind("swing"))
 	loot_rng.randomize()
-	inventory.healing_requested.connect(player.heal)
+	inventory.healing_requested.connect(_drink_heal)
+	inventory.tonic_requested.connect(_drink_tonic)
 	inventory.changed.connect(_on_inventory_changed)
 	inventory_panel = INVENTORY_PANEL.new()
 	$HUD.add_child(inventory_panel)
@@ -154,6 +155,7 @@ func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 	$Coast.configure(zone)
 	exits.configure(zone)
 	zone_root = Node2D.new()
+	player.projectile_root = zone_root
 	zone_root.y_sort_enabled = true
 	actors.add_child(zone_root)
 	obstacles.clear()
@@ -353,7 +355,7 @@ func _reward_kill(enemy, depth: int) -> void:
 	player.on_kill()
 	quests.record_kill(enemy.species, depth)
 	var boss: bool = enemy.species >= SPECIES_COUNT
-	var base: int = 80 if boss else KILL_XP[enemy.species]
+	var base: int = 200 if enemy.species >= MONSTER.FIRST_LORD else 80 if boss else KILL_XP[enemy.species]
 	var title: String = MONSTER.BOSS_NAMES[enemy.species - SPECIES_COUNT] if boss else ""
 	_award_xp(base + 3 * depth, title.to_upper())
 
@@ -425,7 +427,7 @@ func _build_water() -> void:
 				start = -1
 
 func _boss_species() -> int:
-	return SPECIES_COUNT + posmod(zone.x - CATALOG.START.x + 2 * (zone.y - CATALOG.START.y), MONSTER.TOTAL_SPECIES - SPECIES_COUNT)
+	return SPECIES_COUNT + posmod(zone.x - CATALOG.START.x + 2 * (zone.y - CATALOG.START.y), MONSTER.FIRST_LORD - SPECIES_COUNT)
 
 func _boss_spawn() -> Vector2:
 	# Prefer clear trail edges, away from arrivals and the market.
@@ -561,6 +563,8 @@ func _input(event: InputEvent) -> void:
 				_travel_to_market(hud.atlas.selected)
 			elif not dungeon_active:
 				hud.map_input(event)
+		elif key == KEY_H:
+			_quick_heal()
 		elif key == KEY_Q:
 			_open_quests()
 		elif key in [KEY_C, KEY_K]:
@@ -659,6 +663,7 @@ func _on_dungeon_exited() -> void:
 			if is_instance_valid(node):
 				node.add_to_group(group)
 	suspended_groups.clear()
+	player.projectile_root = zone_root
 	dungeon_active = false
 	dungeon.queue_free()
 	dungeon = null
@@ -670,6 +675,7 @@ func _on_dungeon_exited() -> void:
 	checkpoint_requested.emit()
 
 func _on_dungeon_floor_changed(level: int, total: int) -> void:
+	player.projectile_root = dungeon.contents
 	hud.set_dungeon_mode(true, level, total)
 	hud.dungeon_name = dungeon.title
 	hud.show_notice("%s / B%d" % [dungeon.title, level])
@@ -710,11 +716,26 @@ func _on_dungeon_treasure(id: int) -> void:
 	inventory.add_item("deep_sigil")
 	hud.show_notice("DEPTH CACHE COLLECTED")
 
+func _drink_heal(amount: int) -> void:
+	player.heal(amount + int(player.progression.skills[player.Skill.REMEDY]))
+
+func _drink_tonic(kind: String) -> void:
+	player.apply_buff(kind, 45.0 if player.progression.skills[player.Skill.INFUSION] else 30.0)
+	if player.progression.skills[player.Skill.ELIXIR]:
+		player.heal(3)
+
+func _quick_heal() -> void:
+	if player.health >= player.max_health:
+		hud.show_notice("FULL HEALTH")
+		return
+	if not inventory.activate("healing_draught") and not inventory.activate("greater_draught"):
+		hud.show_notice("NO DRAUGHTS")
+
 func _on_inventory_changed() -> void:
 	if is_instance_valid(player):
 		changing_gear = true
 		player.set_gear(LOOT.item(inventory.equipped_weapon), LOOT.item(inventory.equipped_armor),
-			LOOT.item(inventory.equipped_accessory))
+			LOOT.item(inventory.equipped_accessory), LOOT.item(inventory.equipped_shield))
 		changing_gear = false
 		_refresh_quests()
 		hud.gold = inventory.gold

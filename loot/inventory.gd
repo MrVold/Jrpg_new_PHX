@@ -1,15 +1,17 @@
 extends RefCounted
 
 signal changed
+signal tonic_requested(kind: String)
 signal healing_requested(amount: int)
 const CATALOG := preload("res://loot/loot_catalog.gd")
-const SLOTS := ["weapon", "armor", "accessory"]
+const SLOTS := ["weapon", "armor", "accessory", "shield"]
 
 var stacks: Dictionary = {}
 var gold := 100
 var equipped_weapon := ""
 var equipped_armor := ""
 var equipped_accessory := ""
+var equipped_shield := ""
 
 # Mutate stacks privately so observers see one completed transaction.
 func _adjust(id: String, delta: int) -> void:
@@ -88,7 +90,10 @@ func activate(id: String) -> bool:
 	var data := CATALOG.item(id)
 	if data.get("type") == "consumable":
 		remove_item(id)
-		healing_requested.emit(int(data.heal))
+		if data.has("buff"):
+			tonic_requested.emit(data.buff)
+		else:
+			healing_requested.emit(int(data.heal))
 		return true
 	if data.get("type") != "equipment":
 		return false
@@ -98,6 +103,14 @@ func activate(id: String) -> bool:
 	_adjust(id, -1)
 	if not previous.is_empty():
 		_adjust(previous, 1)
+	# A two-handed weapon and a shield share the off hand. Return the conflict
+	# before emitting changed so the UI and save system see a single swap.
+	if CATALOG.two_handed(id) and equipped_shield:
+		_adjust(equipped_shield, 1)
+		equipped_shield = ""
+	elif data.slot == "shield" and CATALOG.two_handed(equipped_weapon):
+		_adjust(equipped_weapon, 1)
+		equipped_weapon = ""
 	set("equipped_" + str(data.slot), id)
 	changed.emit()
 	return true
@@ -110,3 +123,25 @@ func health_bonus() -> int:
 
 func speed_bonus() -> int:
 	return int(CATALOG.item(equipped_accessory).get("speed", 0))
+
+func class_label() -> String:
+	return preview_class("")
+
+func preview_class(id: String) -> String:
+	var candidate := CATALOG.item(id)
+	var slot: String = candidate.get("slot", "")
+	var weapon := id if slot == "weapon" else equipped_weapon
+	var armor := id if slot == "armor" else equipped_armor
+	var shield := id if slot == "shield" else equipped_shield
+	if slot == "shield" and CATALOG.two_handed(weapon):
+		weapon = ""
+	match CATALOG.item(weapon).get("kind", "sword"):
+		"bow": return "LIGHT ARCHER"
+		"repeater": return "MEDIUM RANGER"
+		"crossbow": return "HEAVY CROSSBOWMAN"
+		"greatsword": return "HEAVY SLAYER"
+	if shield.is_empty():
+		return "LIGHT DUELIST"
+	if CATALOG.item(armor).get("hp", 0) >= 2 or CATALOG.item(shield).guard >= 5:
+		return "HEAVY GUARD"
+	return "MEDIUM GUARD"

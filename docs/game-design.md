@@ -33,7 +33,7 @@ Defeated monsters drop collectible items from species-specific tables. Items ran
 
 ## Trading and crafting
 
-Merchants buy unequipped gear, materials and unused supplies. They sell basic crafting materials, healing draughts and a Trail Blade. A new hero starts with 100 G. Each recipe consumes all its materials in one transaction. When ingredients are missing, the workshop suggests a source.
+Merchants buy unequipped gear, materials and unused supplies. They sell basic crafting materials, healing draughts, tonics, shields and melee and ranged weapons. A new hero starts with 100 G. Each recipe consumes all its materials in one transaction. When ingredients are missing, the workshop suggests a source.
 
 | Slot | Starter | Advanced | Legendary | Effect |
 | --- | --- | --- | --- | --- |

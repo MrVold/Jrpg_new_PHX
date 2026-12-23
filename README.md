@@ -26,23 +26,44 @@ One local slot alternates between `user://moonveil.sav` and `user://moonveil.bak
 4. Walk east past the smith. Approach the glowing stones just southeast of the square and press **E** at the stairs. Press **M** underground to see the current floor.
 5. The western stairs lead back up. The eastern stairs lead down, then out from the third floor. Look for the chest near the last exit and press **E** to collect its contents.
 
+## Equipment and combat classes
+
+Press **I**, then **Tab** to inspect [equipped items](docs/guard.png). The [bag preview](docs/archer.png) shows the class after a swap, the stat change and any item returned to your bag. Merchants sell every basic weapon type and both shields. Smiths can craft both shields.
+
+| Class | Loadout | Play style |
+| --- | --- | --- |
+| Light Duelist | One-handed blade, no shield | Fast melee strikes |
+| Medium Guard | Oak Shield with light or no armor | Block while moving |
+| Heavy Guard | Tower Shield, Abyss Wall or any shield with armor granting at least 2 HP | Slower movement, reduced guard cost against strong hits |
+| Heavy Slayer | Two-handed greatsword | Wide, powerful swings |
+| Light Archer | Ash Bow | Quick arrows |
+| Medium Ranger | Twin Repeater | Two shots per attack |
+| Heavy Crossbowman | Iron Crossbow or Storm Bolt | Slow bolts that pierce two targets |
+
+Hold **B** or **Ctrl** to block. Release to regenerate guard. Breaking guard delays recovery for two seconds. Aim by facing your target. Ranged weapons assist aim within 45 degrees and cannot fire through walls.
+
+Use **H** for a healing draught. Might adds 2 damage and Haste adds 30 speed for 30 seconds. Drink tonics from the bag. A new tonic replaces the previous one.
+
 ## Quests and the skill tree
 
 Talk to Daya in Moonveil Meadow with **E**, select **Quest**, then accept [Trail Watch](docs/offer.png). Defeat three enemies and return to Daya to collect gold, XP and a healing draught. The starting merchant accepts two Slime Gels and the smith wants a mini-boss defeated. A gold ! marks an offer and a green ? means you can turn it in.
 
 Each of the 81 villagers offers one job drawn from 18 quest designs. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
 
-Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and nine skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
+Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and twelve skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
 
 | Path | First skill | Second skill | Final skill |
 | --- | --- | --- | --- |
-| Blade | Cyclone hits nearby enemies | Long Edge adds reach | Aftershock repeats Cyclone |
+| Arms | Cyclone hits nearby enemies and restores guard or fires a volley | Long Edge adds melee or ranged reach | Aftershock repeats Cyclone |
 | Wind | Slipstream grants a protected dash | Razor Wind damages enemies along the dash | Tailwind resets the dash on a kill |
 | Spirit | Siphon heals every third kill | Veil extends protection after damage | Phoenix prevents a fatal blow once per minute |
+| Alchemy | Remedy adds 1 HP to draughts | Infusion extends tonics to 45 seconds | Elixir makes tonics heal 3 HP |
 
-A gold crown on the minimap marks a [mini-boss](docs/boss.png). Each newly generated sector and each B3 has one. The Ember Knight drops Ember Fang, the Reef Titan drops Reef Shell and the Veil Queen drops Veil Crown. Ordinary monsters drop materials and draughts. Crafting and dungeon caches still supply gear.
+A gold crown on the minimap marks a [mini-boss](docs/boss.png). Each newly generated surface sector has one. The Ember Knight drops Ember Fang, the Reef Titan drops Reef Shell and the Veil Queen drops Veil Crown. Ordinary monsters drop materials and draughts. Crafting and dungeon caches still supply gear.
 
-Older saves retain their inventory and current encounters. Heroes start at level one with an empty journal. Revisit a sector to generate its new boss. Saves now include quest progress, rewards already claimed, XP, upgrades and skill cooldowns.
+The last floor of each dungeon features a [two-phase boss](docs/lord.png). Sunbreaker drops the Solar Brand greatsword, Abyss Sentinel drops the Abyss Wall shield and Storm Oracle drops the Storm Bolt crossbow. Their attacks change at half health.
+
+Older saves retain inventory, encounters and previously earned progress. Revisit a floor to generate its new boss. Saves now include quest progress, rewards already claimed, XP, upgrades and skill cooldowns.
 
 ## Controls
 
@@ -50,7 +71,9 @@ Older saves retain their inventory and current encounters. Heroes start at level
 | --- | --- |
 | WASD or arrows | Move or select a menu option |
 | Shift + movement | Run |
-| Space or J | Attack |
+| Space or J | Attack or shoot |
+| B or Ctrl | Hold to block with a shield |
+| H | Quick heal |
 | Q | Open or close the journal. Tab switches active and completed quests |
 | C / K | Open stats or skills. Use WASD and Enter to upgrade |
 | F / R | Cast Cyclone or dash with Slipstream after learning them |
@@ -87,6 +110,8 @@ Monsters return and a fallen hero recovers in the current area. Dialogue, menus 
 Run from the project directory after Godot imports the assets.
 
 ```sh
+godot --headless --path . --script res://tests/classes.gd
+godot --headless --path . --script res://tests/loadout_combat.gd
 godot --headless --path . --script res://tests/progression.gd
 godot --headless --path . --script res://tests/abilities.gd
 godot --headless --path . --script res://tests/bosses.gd
@@ -114,6 +139,10 @@ godot --path . --script res://tests/capture.gd -- --workshop
 ```
 
 Previews go in `.godot/`. Other flags include `--skills`, `--stats`, `--offer`, `--quests`, `--boss`, `--map`, `--map-zoom`, `--dialogue`, `--shop`, `--gear`, `--outfit`, `--entrance`, `--dungeon` and `--depth-map`.
+
+## Replacing placeholder art
+
+Keep the item IDs in `loot/loot_catalog.gd` stable for save compatibility. Replace equipment drawing in `player/loadout_art.gd` for the hero, inventory and title screen. Inventory icons live in `loot/item_icon.gd`. Boss drawing lives in `enemies/dungeon_lord.gd` and `enemies/boss_art.gd`. Keep the windup timing and damage areas aligned with the new animations.
 
 ## Regenerate assets
 

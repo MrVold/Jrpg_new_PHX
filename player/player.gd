@@ -4,6 +4,8 @@ signal health_changed(current: int, maximum: int)
 signal player_defeated
 signal attack_started
 
+const LOADOUT := preload("res://player/loadout_art.gd")
+const ARROW := preload("res://player/arrow.gd")
 const HERO_ART := preload("res://player/hero_art.gd")
 const PROGRESSION := preload("res://player/progression.gd")
 const Skill := PROGRESSION.Skill
@@ -37,6 +39,18 @@ var speed_bonus := 0
 var weapon: Dictionary = {}
 var armor: Dictionary = {}
 var accessory: Dictionary = {}
+var shield: Dictionary = {}
+var guard := 0.0
+var guard_delay := 0.0
+var blocking := false
+var heavy_guard := false
+var buff_kind := ""
+var buff_left := 0.0
+var kind := "sword"
+var projectile_root: Node2D
+var ranged := false
+var attack_duration := ATTACK_DURATION
+var repeat_left := 0.0
 var facing := Vector2.DOWN
 var attack_left := 0.0
 var invulnerable_left := 0.0
@@ -54,16 +68,48 @@ func _ready() -> void:
 
 func _on_progression_changed() -> void:
 	var old_max := max_health
-	set_gear(weapon, armor, accessory)
+	set_gear(weapon, armor, accessory, shield)
 	if max_health > old_max:
 		heal(max_health - old_max)
 
-func set_gear(new_weapon: Dictionary, new_armor: Dictionary, new_accessory: Dictionary) -> void:
+func set_gear(new_weapon: Dictionary, new_armor: Dictionary, new_accessory: Dictionary, new_shield: Dictionary = {}) -> void:
+	if weapon != new_weapon or shield != new_shield:
+		repeat_left = 0.0
+		attack_left = 0.0
+		blocking = false
+	if shield != new_shield:
+		var capacity := float(new_shield.get("guard", 0))
+		guard = capacity if guard_delay <= 0.0 else minf(guard, capacity)
+	shield = new_shield
 	weapon = new_weapon
 	armor = new_armor
 	accessory = new_accessory
 	attack_bonus = int(weapon.get("bonus", 0)) + int(progression.stats[Stat.POWER])
 	speed_bonus = int(accessory.get("speed", 0)) + 6 * int(progression.stats[Stat.HASTE])
+	kind = weapon.get("kind", "sword")
+	ranged = kind in ["bow", "crossbow", "repeater"]
+	heavy_guard = not shield.is_empty() and (armor.get("hp", 0) >= 2 or shield.get("guard", 0) >= 5)
+	attack_duration = ATTACK_DURATION
+	match kind:
+		"greatsword":
+			attack_duration = 0.68
+			speed_bonus -= 18
+		"bow":
+			attack_duration = 0.45
+		"crossbow":
+			attack_duration = 0.95
+			speed_bonus -= 18
+		"repeater":
+			attack_duration = 0.62
+			speed_bonus -= 6
+		_:
+			if not shield.is_empty():
+				attack_duration = 0.50 if heavy_guard else 0.42
+				speed_bonus -= 22 if heavy_guard else 8
+	if buff_kind == "might":
+		attack_bonus += 2
+	elif buff_kind == "haste":
+		speed_bonus += 30
 	var capacity := MAX_HEALTH + int(armor.get("hp", 0)) + int(progression.stats[Stat.VIGOR])
 	if max_health != capacity:
 		max_health = capacity
@@ -71,7 +117,28 @@ func set_gear(new_weapon: Dictionary, new_armor: Dictionary, new_accessory: Dict
 		health_changed.emit(health, max_health)
 	queue_redraw()
 
+func apply_buff(effect: String, duration: float) -> void:
+	buff_left = maxf(0.0, duration)
+	buff_kind = effect if buff_left > 0 else ""
+	set_gear(weapon, armor, accessory, shield)
+
+func _update_guard(delta: float) -> void:
+	guard_delay = maxf(0.0, guard_delay - delta)
+	var held := Input.is_physical_key_pressed(KEY_B) or Input.is_key_pressed(KEY_CTRL)
+	blocking = held and guard >= 1.0 and attack_left <= 0 and dash_time <= 0 and not shield.is_empty()
+	if not blocking and guard_delay == 0.0:
+		guard = minf(shield.get("guard", 0), guard + delta * 1.5)
+
 func _physics_process(delta: float) -> void:
+	if buff_left > 0.0:
+		buff_left = maxf(0.0, buff_left - delta)
+		if buff_left == 0.0:
+			apply_buff("", 0.0)
+	_update_guard(delta)
+	if repeat_left > 0.0:
+		repeat_left = maxf(0.0, repeat_left - delta)
+		if repeat_left == 0.0:
+			_fire()
 	idle_time += delta
 	for i in progression.cooldowns.size():
 		progression.cooldowns[i] = maxf(0.0, progression.cooldowns[i] - delta)
@@ -81,8 +148,9 @@ func _physics_process(delta: float) -> void:
 		echo_time = maxf(0.0, echo_time - delta)
 		if echo_time == 0.0:
 			_cyclone()
+	var swing_pending := attack_left > 0.0
 	attack_left = maxf(0.0, attack_left - delta)
-	if attack_left > 0.0 and attack_left <= ATTACK_DURATION * 0.57 and not strike_applied:
+	if attack_left <= attack_duration * 0.57 and not strike_applied and swing_pending:
 		strike_applied = true
 		_apply_strike()
 	invulnerable_left = maxf(0.0, invulnerable_left - delta)
@@ -110,8 +178,10 @@ func _physics_process(delta: float) -> void:
 	if axis.length_squared() > 0.0 and attack_left <= 0.0:
 		facing = Vector2.RIGHT if absf(axis.x) > absf(axis.y) and axis.x > 0 else Vector2.LEFT if absf(axis.x) > absf(axis.y) else Vector2.DOWN if axis.y > 0 else Vector2.UP
 	moving = axis.length_squared() > 0.0 and attack_left <= 0.0
-	running = moving and Input.is_key_pressed(KEY_SHIFT)
+	running = moving and not blocking and Input.is_key_pressed(KEY_SHIFT)
 	var speed := (RUN_SPEED if running else SPEED) + speed_bonus
+	if blocking:
+		speed *= 0.45
 	if moving:
 		walk_time += delta * speed / 15.0
 	velocity = axis * speed if moving else Vector2.ZERO
@@ -123,13 +193,54 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _start_attack() -> void:
-	attack_left = ATTACK_DURATION
+	if blocking:
+		return
+	attack_left = attack_duration
 	strike_applied = false
 	attack_started.emit()
 
 func _apply_strike() -> void:
-	var reach := ATTACK_REACH + (12.0 if progression.skills[Skill.LONG_EDGE] else 0.0)
+	if ranged:
+		_fire()
+		if kind == "repeater":
+			repeat_left = 0.14
+		return
+	var reach := _melee_reach()
 	_hit_enemies(reach, 1 + attack_bonus, true)
+
+func _melee_reach() -> float:
+	return ATTACK_REACH + (16.0 if kind == "greatsword" else 0.0) + (12.0 if progression.skills[Skill.LONG_EDGE] else 0.0)
+
+func _fire(fan := false) -> void:
+	var reach := 220.0 + (90.0 if progression.skills[Skill.LONG_EDGE] else 0.0)
+	var aim := facing
+	var nearest := reach
+	var field: Node = projectile_root if is_instance_valid(projectile_root) else null
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy.is_queued_for_deletion():
+			continue
+		if not field:
+			field = enemy.get_parent()
+		var offset: Vector2 = enemy.global_position - global_position
+		if offset.length() >= nearest or facing.dot(offset.normalized()) < 0.707:
+			continue
+		var sight := PhysicsRayQueryParameters2D.create(global_position, enemy.global_position, 2)
+		if get_world_2d().direct_space_state.intersect_ray(sight).is_empty():
+			nearest = offset.length()
+			aim = offset.normalized()
+	if not field:
+		return
+	for angle in ([-0.32, 0.0, 0.32] if fan else [0.0]):
+		var shot := ARROW.new()
+		shot.position = field.to_local(global_position) if field is Node2D else global_position
+		shot.direction = aim.rotated(angle)
+		shot.distance = reach
+		shot.tint = weapon.get("color", Color.WHITE)
+		shot.damage = 1 + attack_bonus
+		if kind == "crossbow":
+			shot.hits = 2
+			shot.speed = 430.0
+		field.add_child(shot)
 
 func _hit_enemies(reach: float, damage: int, directional: bool, dashing := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemies"):
@@ -161,6 +272,8 @@ func activate_skill(key: int) -> bool:
 	if key == KEY_R and progression.skills[Skill.SLIPSTREAM] and dash_left <= 0.0:
 		progression.cooldowns[1] = PROGRESSION.COOLDOWNS[1]
 		dash_time = DASH_TIME
+		repeat_left = 0.0
+		blocking = false
 		dash_hits.clear()
 		attack_left = 0.0
 		velocity = Vector2.ZERO
@@ -171,6 +284,10 @@ func activate_skill(key: int) -> bool:
 
 func _cyclone() -> void:
 	spin_time = 0.32
+	if ranged:
+		_fire(true)
+	elif not shield.is_empty():
+		guard = minf(shield.guard, guard + (2.0 if heavy_guard else 1.0))
 	attack_started.emit()
 	_hit_enemies(CYCLONE_REACH, 3 + attack_bonus, false)
 	queue_redraw()
@@ -194,6 +311,14 @@ func heal(amount: int) -> void:
 func take_damage(amount: int, _direction: Vector2 = Vector2.ZERO) -> void:
 	if invulnerable_left > 0.0 or health <= 0:
 		return
+	if blocking and not shield.is_empty() and guard >= 1.0 and amount > 0:
+		guard = maxf(0.0, guard - maxi(1, amount - int(heavy_guard)))
+		blocking = guard >= 1.0
+		guard_delay = 1.0 if blocking else 2.0
+		invulnerable_left = 0.32
+		blessing_time = 0.32
+		blessing_color = Color("#98e8ea") if blocking else Color("#ff8c76")
+		return
 	health = maxi(0, health - amount)
 	invulnerable_left = 1.3 if progression.skills[Skill.VEIL] else 0.8
 	if health == 0 and progression.skills[Skill.PHOENIX] and phoenix_left <= 0.0:
@@ -212,11 +337,10 @@ func _draw() -> void:
 			var tail := start - facing * (37 - absi(i) * 9)
 			draw_line(start, tail, Color("#6fe8dfaa"), 3)
 			draw_line(start, tail.lerp(start, 0.4), Color("#e0fff3"), 1)
-	HERO_ART.draw_hero(self, facing, walk_time, idle_time, moving, attack_left > 0.0, weapon, armor, accessory)
-	if attack_left > 0.0:
-		if progression.skills[Skill.LONG_EDGE]:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 1.34)
-		HERO_ART.draw_swing(self, facing, 1.0 - attack_left / ATTACK_DURATION, weapon)
+	LOADOUT.draw_hero(self, facing, walk_time, idle_time, moving, attack_left > 0.0, weapon, armor, accessory, Vector2.ZERO, 1, shield, blocking)
+	if attack_left > 0.0 and not ranged:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * (_melee_reach() / ATTACK_REACH))
+		HERO_ART.draw_swing(self, facing, 1.0 - attack_left / attack_duration, weapon)
 		draw_set_transform(Vector2.ZERO)
 	if spin_time > 0.0:
 		_draw_cyclone()

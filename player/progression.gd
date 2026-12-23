@@ -3,7 +3,7 @@ extends RefCounted
 signal changed
 
 enum Stat { POWER, VIGOR, HASTE }
-enum Skill { CYCLONE, LONG_EDGE, AFTERSHOCK, SLIPSTREAM, RAZOR_WIND, TAILWIND, SIPHON, VEIL, PHOENIX }
+enum Skill { CYCLONE, LONG_EDGE, AFTERSHOCK, SLIPSTREAM, RAZOR_WIND, TAILWIND, SIPHON, VEIL, PHOENIX, REMEDY, INFUSION, ELIXIR }
 const STAT_CAPS := [3, 8, 8]
 const PATH_LENGTH := 3
 const COOLDOWNS := [5.0, 3.0, 60.0]
@@ -11,7 +11,7 @@ const COOLDOWNS := [5.0, 3.0, 60.0]
 var level := 1
 var xp := 0
 var stats := [0, 0, 0]
-var skills := [false, false, false, false, false, false, false, false, false]
+var skills := [false, false, false, false, false, false, false, false, false, false, false, false]
 var siphon_kills := 0
 var cooldowns := [0.0, 0.0, 0.0]
 

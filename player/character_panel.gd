@@ -3,7 +3,7 @@ extends Control
 signal closed
 
 const FONT := preload("res://art/pixel.fnt")
-const ART := preload("res://player/hero_art.gd")
+const ART := preload("res://player/loadout_art.gd")
 const INK := Color("#142236")
 const PANEL := Color("#233849")
 const EDGE := Color("#486573")
@@ -11,12 +11,12 @@ const PALE := Color("#fff1cc")
 const MUTED := Color("#afc7c6")
 const GOLD := Color("#ffd079")
 const AQUA := Color("#82efd5")
-const COLORS := [Color("#ff9a79"), Color("#78e2cf"), Color("#d0abff")]
-const BRANCHES := ["BLADE", "WIND", "SPIRIT"]
-const NAMES := ["CYCLONE", "LONG EDGE", "AFTERSHOCK", "SLIPSTREAM", "RAZOR WIND", "TAILWIND", "SIPHON", "VEIL", "PHOENIX"]
+const COLORS := [Color("#ff9a79"), Color("#78e2cf"), Color("#d0abff"), GOLD]
+const BRANCHES := ["ARMS", "WIND", "SPIRIT", "ALCHEMY"]
+const NAMES := ["CYCLONE", "LONG EDGE", "AFTERSHOCK", "SLIPSTREAM", "RAZOR WIND", "TAILWIND", "SIPHON", "VEIL", "PHOENIX", "REMEDY", "INFUSION", "ELIXIR"]
 const DETAILS := [
-	"F   Spin for attack +2 damage in a 54 pixel radius.   5s cooldown",
-	"Extend your sword reach by 12 pixels on every normal swing.",
+	"F   Spin plus guard recovery or a ranged volley.   5s cooldown",
+	"Add 12 pixels of melee reach or 90 pixels of shot range.",
 	"Cyclone strikes a second time after 0.4 seconds.",
 	"R   Dash forward with brief immunity.   3s cooldown",
 	"Hit enemies along your dash for normal attack damage.",
@@ -24,6 +24,9 @@ const DETAILS := [
 	"Recover 1 HP for every 3 foes you defeat.",
 	"Gain an extra 0.5 seconds of immunity after taking damage.",
 	"Survive a fatal blow with half your HP.   60s cooldown",
+	"Healing draughts restore 1 extra HP. Press H for a quick heal.",
+	"Might and Haste tonics last 45 seconds instead of 30.",
+	"Drinking a Might or Haste tonic also restores 3 HP.",
 ]
 const STATS := ["POWER", "VIGOR", "HASTE"]
 const BONUSES := ["+1 ATTACK", "+1 MAX HP", "+6 SPEED"]
@@ -38,6 +41,9 @@ const GLYPHS := [
 	[0, 198, 495, 511, 254, 124, 56, 16, 0],
 	[16, 124, 455, 341, 313, 146, 68, 40, 16],
 	[257, 387, 471, 254, 124, 56, 84, 146, 16],
+	[56, 16, 16, 124, 238, 198, 238, 124, 56],
+	[254, 68, 40, 16, 16, 40, 84, 124, 254],
+	[56, 16, 146, 124, 495, 124, 146, 16, 56],
 ]
 
 var hero
@@ -75,7 +81,7 @@ func handle_key(key: Key) -> void:
 		if key in [KEY_RIGHT, KEY_D]: col += 1
 		if key in [KEY_UP, KEY_W]: row -= 1
 		if key in [KEY_DOWN, KEY_S]: row += 1
-		skill = posmod(col, 3) * 3 + posmod(row, 3)
+		skill = posmod(col, BRANCHES.size()) * 3 + posmod(row, 3)
 	elif key in [KEY_UP, KEY_W, KEY_LEFT, KEY_A]:
 		stat = posmod(stat - 1, 3)
 	elif key in [KEY_DOWN, KEY_S, KEY_RIGHT, KEY_D]:
@@ -117,12 +123,12 @@ func _draw() -> void:
 	_text(397, 251, "ESC BACK", MUTED)
 
 func _tree() -> void:
-	for branch in range(3):
-		var x := 24 + branch * 147
+	for branch in BRANCHES.size():
+		var x := 20 + branch * 112
 		var tint: Color = COLORS[branch]
-		draw_rect(Rect2(x + 2, 56, 36, 1), tint.darkened(0.45))
-		draw_rect(Rect2(x + 100, 56, 36, 1), tint.darkened(0.45))
-		_text(x + 69 - BRANCHES[branch].length() * 3, 60, BRANCHES[branch], tint)
+		draw_rect(Rect2(x + 2, 56, 22, 1), tint.darkened(0.45))
+		draw_rect(Rect2(x + 81, 56, 22, 1), tint.darkened(0.45))
+		_text(x + 52 - BRANCHES[branch].length() * 3, 60, BRANCHES[branch], tint)
 		for tier in range(3):
 			var i := branch * 3 + tier
 			var y := 67 + tier * 39
@@ -133,14 +139,14 @@ func _tree() -> void:
 				draw_rect(Rect2(x + 15, y - 9, 2, 9), tint if unlocked else EDGE)
 			var color: Color = tint if unlocked else Color("#768c9f")
 			var fill := PANEL.lerp(tint, 0.18 if known else 0.0) if unlocked else Color("#1c2d40")
-			_frame(Rect2(x, y, 138, 30), GOLD if focus else tint if known else EDGE, fill)
+			_frame(Rect2(x, y, 104, 30), GOLD if focus else tint if known else EDGE, fill)
 			if focus:
 				draw_rect(Rect2(x + 1, y + 1, 2, 28), GOLD)
 			_icon(i, x + 7, y + 6, color)
 			_text(x + 32, y + 13, NAMES[i], PALE if unlocked else MUTED)
 			_text(x + 32, y + 24, "LEARNED" if known else "1 PT" if unlocked else "LOCKED", color)
 			if known:
-				draw_rect(Rect2(x + 123, y + 12, 6, 6), tint)
+				draw_rect(Rect2(x + 93, y + 18, 6, 6), tint)
 	var status := "LEARNED" if progress.skills[skill] else "ENTER TO LEARN" if progress.can_learn(skill) else "LEVEL UP FOR A POINT"
 	if skill % 3 != 0 and not progress.skills[skill - 1]:
 		status = "REQUIRES " + NAMES[skill - 1]
@@ -154,7 +160,7 @@ func _stats() -> void:
 	draw_rect(Rect2(22, 53, 142, 131), PANEL)
 	draw_circle(Vector2(93, 112), 48, Color("#304c5d"))
 	draw_arc(Vector2(93, 112), 44, 0, TAU, 48, EDGE)
-	ART.draw_hero(self, Vector2.DOWN, 0, 0, false, false, hero.weapon, hero.armor, hero.accessory, Vector2(93, 134), 3)
+	ART.draw_hero(self, Vector2.DOWN, 0, 0, false, false, hero.weapon, hero.armor, hero.accessory, Vector2(93, 134), 3, hero.shield)
 	_text(40, 177, "HP %d / %d" % [hero.health, hero.max_health])
 	for i in range(3):
 		var y := 53 + i * 46
