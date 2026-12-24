@@ -3,7 +3,7 @@ extends RefCounted
 signal changed
 
 enum Stat { POWER, VIGOR, HASTE }
-enum Skill { CYCLONE, LONG_EDGE, AFTERSHOCK, SLIPSTREAM, RAZOR_WIND, TAILWIND, SIPHON, VEIL, PHOENIX, REMEDY, INFUSION, ELIXIR }
+enum Skill { CYCLONE, LONG_EDGE, AFTERSHOCK, SLIPSTREAM, RAZOR_WIND, TAILWIND, SIPHON, VEIL, PHOENIX, REMEDY, INFUSION, ELIXIR, DISPEL, SHATTER, RECLAIM }
 const STAT_CAPS := [3, 8, 8]
 const PATH_LENGTH := 3
 const COOLDOWNS := [5.0, 3.0, 60.0]
@@ -11,8 +11,18 @@ const COOLDOWNS := [5.0, 3.0, 60.0]
 var level := 1
 var xp := 0
 var stats := [0, 0, 0]
-var skills := [false, false, false, false, false, false, false, false, false, false, false, false]
-var mastery := [false, false, false, false, false, false]
+const MASTERY_SIZE := 9
+const DISPEL_CD := 8.0
+var dispel_cd := 0.0
+var skills: Array = []
+var mastery: Array = []
+
+func _init() -> void:
+	skills.resize(Skill.size())
+	skills.fill(false)
+	mastery.resize(MASTERY_SIZE)
+	mastery.fill(false)
+
 var art_cooldown := 0.0
 var mastery_points: int:
 	get: return mini(level, mastery.size()) - mastery.count(true)
@@ -77,7 +87,7 @@ func learn(index: int) -> bool:
 func snapshot() -> Dictionary:
 	return {
 		"level": level, "xp": xp, "stats": stats.duplicate(), "skills": skills.duplicate(),
-		"mastery": mastery.duplicate(), "art_cd": art_cooldown,
+		"mastery": mastery.duplicate(), "dispel_cd": dispel_cd, "art_cd": art_cooldown,
 		"siphon": siphon_kills, "cooldowns": cooldowns.duplicate(),
 	}
 
@@ -104,11 +114,13 @@ static func valid(data) -> bool:
 			return false
 	if data.skills.count(true) >= data.level:
 		return false
-	if not data.get("mastery") is Array or data.mastery.size() != 6 or data.mastery.count(true) > data.level:
+	if not data.get("mastery") is Array or data.mastery.size() != MASTERY_SIZE or data.mastery.count(true) > data.level:
 		return false
 	for i in data.mastery.size():
 		if not data.mastery[i] is bool or (data.mastery[i] and i % PATH_LENGTH != 0 and not data.mastery[i - 1]):
 			return false
+	if not data.get("dispel_cd") is float or not is_finite(data.dispel_cd) or data.dispel_cd < 0 or data.dispel_cd > DISPEL_CD:
+		return false
 	if not data.get("art_cd") is float or not is_finite(data.art_cd) or data.art_cd < 0 or data.art_cd > 60:
 		return false
 	if not data.get("siphon") is int or data.siphon < 0 or data.siphon > 2:
@@ -129,6 +141,7 @@ func restore(data: Dictionary) -> void:
 	stats = data.stats.duplicate()
 	skills = data.skills.duplicate()
 	mastery = data.mastery.duplicate()
+	dispel_cd = data.dispel_cd
 	art_cooldown = data.art_cd
 	siphon_kills = data.siphon
 	cooldowns = data.cooldowns.duplicate()

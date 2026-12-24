@@ -5,6 +5,13 @@ const PROGRESS := preload("res://saves/progress.gd")
 const CLASSES := preload("res://player/classes.gd")
 const LEVELS := preload("res://player/progression.gd")
 var start_class := 0
+var scaled_level := 1
+var seen_tips := {}
+var milestones := []
+var tips_enabled := true
+var tip_queue := {}
+var effects_volume := 0.8
+var restoring_legacy := false
 var class_history := {}
 var picker = preload("res://menus/class_picker.gd").new()
 var initial_state: Dictionary = {}
@@ -124,6 +131,7 @@ func _ready() -> void:
 	quests.accepted.connect(func(title): hud.show_notice("ACCEPTED / " + title.to_upper()))
 	quests.rewarded.connect(_award_xp)
 	quest_panel = QUEST_PANEL.new()
+	quest_panel.world = self
 	character_panel = CHARACTER_PANEL.new()
 	for panel in [quest_panel, character_panel]:
 		$HUD.add_child(panel)
@@ -142,8 +150,11 @@ func _ready() -> void:
 		inventory.add_item("healing_draught", 2)
 		_load_zone(CATALOG.START)
 	else:
+		restoring_legacy = initial_state.version < 5
 		PROGRESS.restore(self, initial_state)
 		initial_state = {}
+	restoring_legacy = false
+	_check_tips()
 
 func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 	if not CATALOG.contains(coord):
@@ -194,6 +205,7 @@ func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 	_update_hud_pois()
 	hud.update_status(player.health, player.max_health, remaining)
 	if not first_load:
+		_check_tips()
 		hud.show_notice(sector.name.to_upper())
 		checkpoint_requested.emit()
 	_update_minimap()
@@ -281,6 +293,7 @@ func _update_secret(pos: Vector2) -> void:
 			discoveries[zone] = entrance.position
 			entrance.reveal()
 			hud.show_notice("HIDDEN STAIR DISCOVERED")
+			_tip("atlas", "M MAP / SELECT A DISCOVERED STAIR TO SEE ITS B3 REWARD")
 			_update_hud_pois()
 			checkpoint_requested.emit()
 		if entrance.can_enter(player.global_position):
@@ -329,6 +342,8 @@ func _end_dialogue() -> void:
 	_set_simulation_paused(false)
 
 func _open_service(mode: String) -> void:
+	if mode == "craft":
+		_tip("craft", "P AT THE FORGE / PIN A RECIPE TO PROTECT MATERIALS IN YOUR BAG")
 	in_dialogue = false
 	_set_inventory_open(true, mode)
 
@@ -383,10 +398,45 @@ func _refresh_quests() -> void:
 		npc.queue_redraw()
 
 func _on_quests_changed() -> void:
+	_check_tips()
 	_refresh_quests()
 	checkpoint_requested.emit()
 
+func _tip(id: String, message: String) -> void:
+	if not seen_tips.has(id) and tips_enabled:
+		tip_queue[id] = message
+
+func _check_tips() -> void:
+	if not initial_state.is_empty() or player.class_id < 0:
+		return
+	var p = player.progression
+	_tip("first", "WASD MOVE   SHIFT RUN   J ATTACK   E INTERACT   ESC MENU")
+	var art: String = preload("res://player/class_arts.gd").ACTIONS[player.class_id]
+	_tip(art, "V " + art + "    L CLASS ARTS / SPEND YOUR MASTERY POINT")
+	if not player.shield.is_empty():
+		_tip("guard", "HOLD B TO BLOCK. RELEASE TO RECOVER GUARD.")
+	if p.level >= 2:
+		_tip("level", "C RAISE STATS    K LEARN SKILLS    L CLASS ARTS")
+	var unlocks := {0:"F CYCLONE", 3:"R SLIPSTREAM", 12:"G DISPEL NEARBY ENEMY BOLTS"}
+	for key in unlocks:
+		if p.skills[key]:
+			_tip("skill%d" % key, unlocks[key])
+	if inventory.count("class_scroll") > 0:
+		_tip("scroll", "I BAG / USE CLASS SCROLL TO CHANGE CLASS AND KEEP PROGRESS")
+	if not quests.records.is_empty():
+		_tip("quest", "Q JOURNAL / RETURN TO THE GIVER TO CLAIM REWARDS")
+	if visited.size() >= 4:
+		_tip("board", "Q THEN B / CLAIM ISLAND MILESTONES FOR EXPLORATION")
+	if dungeon_active:
+		_tip("depth", "M FLOOR MAP    WEST STAIRS UP    EAST STAIRS DOWN")
+
 func _on_progression_changed() -> void:
+	if scaled_level != player.progression.level:
+		scaled_level = player.progression.level
+		for enemy in get_tree().get_nodes_in_group("enemies") + suspended_groups.get("enemies", []):
+			if is_instance_valid(enemy):
+				enemy.scale_to(scaled_level)
+	_check_tips()
 	hud.queue_redraw()
 	checkpoint_requested.emit()
 
@@ -394,7 +444,7 @@ func _award_xp(amount: int, message: String = "") -> void:
 	var gained: int = player.progression.award(amount)
 	if gained > 0:
 		_play_sound("clear")
-		message = ("LEVEL %d / C STATS / K SKILLS" % player.progression.level if message.is_empty() else message + " / LV %d" % player.progression.level)
+		message = ("LEVEL %d" % player.progression.level if message.is_empty() else message + " / LV %d" % player.progression.level)
 	hud.show_notice(("" if message.is_empty() else message + "  ") + "+%d XP" % amount)
 
 func _reward_kill(enemy, depth: int) -> void:
@@ -405,7 +455,9 @@ func _reward_kill(enemy, depth: int) -> void:
 	var boss: bool = enemy.species >= SPECIES_COUNT
 	var base: int = 200 if enemy.species >= MONSTER.FIRST_LORD else 80 if boss else KILL_XP[enemy.species]
 	var title: String = MONSTER.BOSS_NAMES[enemy.species - SPECIES_COUNT] if boss else ""
-	_award_xp(base + 3 * depth, title.to_upper())
+	# Match increasing encounter time without multiplying boss rewards.
+	var earned := roundi((base + 3 * depth) * (1.0 + (enemy.level - 1) * 0.04))
+	_award_xp(earned, title.to_upper())
 
 func _add_prop(pos: Vector2, texture: Texture2D, offset: Vector2, dimensions: Vector2, passage: bool = false) -> void:
 	var body := StaticBody2D.new()
@@ -517,18 +569,23 @@ func _spawn_enemy(pos: Vector2, species: int, hp: int = -1) -> void:
 	enemy.species = species
 	enemy.position = pos
 	zone_root.add_child(enemy)
+	if not restoring_legacy:
+		enemy.scale_to(player.progression.level)
 	if hp > 0:
 		enemy.health = mini(hp, enemy.max_health)
+	if restoring_legacy:
+		enemy.scale_to(player.progression.level)
 	enemy.defeated.connect(_on_enemy_defeated.bind(enemy))
 	enemy.damaged.connect(_on_enemy_hit.bind(enemy))
-	enemy.cast_requested.connect(_on_cast_requested)
+	enemy.cast_requested.connect(_on_cast_requested.bind(enemy))
 	enemy.set_physics_process(not map_open)
 	remaining += 1
 
-func _on_cast_requested(origin: Vector2, direction: Vector2) -> void:
+func _on_cast_requested(origin: Vector2, direction: Vector2, caster) -> void:
 	var bolt = BOLT.instantiate()
 	bolt.position = origin + direction * 12.0
 	bolt.direction = direction
+	bolt.damage = caster.bolt_damage
 	zone_root.add_child(bolt)
 	bolt.add_to_group("bolts")
 	bolt.set_physics_process(not map_open)
@@ -623,7 +680,7 @@ func _input(event: InputEvent) -> void:
 		elif key in [KEY_C, KEY_K]:
 			_set_simulation_paused(true)
 			character_panel.open(player, key == KEY_K)
-		elif key in [KEY_F, KEY_R, KEY_V]:
+		elif key in [KEY_F, KEY_R, KEY_V, KEY_G]:
 			player.activate_skill(key)
 		elif key == KEY_E and not dungeon_active:
 			_update_secret(player.position)
@@ -692,9 +749,12 @@ func _enter_dungeon(id: int, level: int = 1, saved_area: Dictionary = {}) -> voi
 		suspended_groups[group] = members
 		for node in members:
 			node.remove_from_group(group)
+	dungeon.legacy_hp = restoring_legacy
 	dungeon.enter(player, id, claimed_treasures.has(id), level, saved_area)
 	for drop in saved_area.get("drops", []):
 		_create_drop(dungeon.contents, drop[1], drop[0], drop[2])
+	dungeon.legacy_hp = false
+	_check_tips()
 	actors.hide()
 	actors.process_mode = Node.PROCESS_MODE_DISABLED
 	$Terrain.hide()
@@ -796,6 +856,7 @@ func _on_inventory_changed() -> void:
 			LOOT.item(inventory.equipped_accessory), LOOT.item(inventory.equipped_shield))
 		changing_gear = false
 		_refresh_quests()
+		_check_tips()
 		hud.gold = inventory.gold
 		hud.update_status(player.health, player.max_health, remaining)
 		checkpoint_requested.emit()
@@ -803,6 +864,9 @@ func _on_inventory_changed() -> void:
 func _drop_loot(enemy, depth: int) -> void:
 	if not is_instance_valid(enemy) or not is_instance_valid(enemy.get_parent()):
 		return
+	if enemy.species >= MONSTER.FIRST_LORD:
+		var reward := LOOT.class_reward(inventory.class_id, enemy.species)
+		_create_drop(enemy.get_parent(), enemy.position + Vector2(0, -5), reward, 1)
 	var item_id := LOOT.roll_drop(enemy.species, loot_rng, depth)
 	_create_drop(enemy.get_parent(), enemy.position, item_id, 1)
 
@@ -815,6 +879,16 @@ func _create_drop(parent: Node, pos: Vector2, item_id: String, quantity: int) ->
 	drop.collected.connect(inventory.add_item)
 
 func _process(delta: float) -> void:
+	var reading: bool = inventory_open or map_open or in_dialogue or character_panel.visible or quest_panel.visible
+	hud.tips_paused = reading
+	if not reading and tips_enabled and hud.tip_left <= 0 and not tip_queue.is_empty():
+		var id: String = tip_queue.keys()[0]
+		hud.tip = tip_queue[id]
+		tip_queue.erase(id)
+		seen_tips[id] = true
+		checkpoint_requested.emit()
+		hud.tip_left = 5.0
+		hud.queue_redraw()
 	if dungeon_active and not map_open and not inventory_open and not character_panel.visible and not quest_panel.visible:
 		map_refresh -= delta
 		if map_refresh <= 0:
@@ -823,6 +897,7 @@ func _process(delta: float) -> void:
 
 func _on_health_changed(current: int, maximum: int) -> void:
 	if current < last_hp and not changing_gear:
+		_tip("heal", "H QUICK HEAL / I OPEN BAG FOR TONICS AND GEAR")
 		_play_sound("hurt")
 		if is_instance_valid(player):
 			_spawn_impact(player.get_parent(), player.position + Vector2(0, -5), Color("#e58483"), false)
@@ -873,11 +948,11 @@ func _recovery_position() -> Vector2:
 	return CATALOG.START_POSITION
 
 func _play_sound(sound: String) -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or effects_volume <= 0.0:
 		return
 	var voice := AudioStreamPlayer.new()
 	voice.stream = SOUNDS[sound]
-	voice.volume_db = -12.0
+	voice.volume_db = -12.0 + linear_to_db(effects_volume)
 	add_child(voice)
 	voice.finished.connect(voice.queue_free)
 	voice.play()

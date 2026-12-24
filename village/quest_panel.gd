@@ -16,6 +16,19 @@ const GOLD := Color("#f0c77e")
 const MINT := Color("#91e2ba")
 const ROWS := 6
 
+# Goals count existing discoveries, so players continuing an old journey
+# receive credit without visiting the same places again.
+const GOALS := [
+	["FIRST ROUTE", "Visit 4 different sectors", 4, "class_scroll", 1],
+	["CAVE SURVEY", "Find 3 hidden entrances", 3, "deep_sigil", 2],
+	["GOOD NEIGHBOR", "Turn in 5 village quests", 5, "warden_core", 3],
+	["TRAILBLAZER", "Visit 16 different sectors", 16, "astral_relic", 2],
+	["VAULT KEEPER", "Open 5 different B3 caches", 5, "class_scroll", 3],
+	["ISLAND ATLAS", "Visit all 51 sectors", 51, "star_crown", 1],
+]
+var world
+var board := false
+var goal := 0
 var quests
 var bag
 var speaker
@@ -29,6 +42,7 @@ func _ready() -> void:
 	hide()
 
 func open(book, inventory, npc = null) -> void:
+	board = false
 	quests = book
 	bag = inventory
 	speaker = npc
@@ -62,6 +76,20 @@ func handle_key(key: Key) -> void:
 		return
 	if key in [KEY_Q, KEY_ESCAPE]:
 		_close()
+		return
+	if not speaker and key == KEY_B and is_instance_valid(world):
+		board = not board
+		queue_redraw()
+		return
+	if board:
+		if key in [KEY_W, KEY_UP]: goal = posmod(goal - 1, GOALS.size())
+		if key in [KEY_S, KEY_DOWN]: goal = (goal + 1) % GOALS.size()
+		if key in [KEY_ENTER, KEY_E, KEY_SPACE, KEY_KP_ENTER]:
+			var entry: Array = GOALS[goal]
+			if not world.milestones.has(goal) and _counts()[goal] >= entry[2]:
+				world.milestones.append(goal)
+				bag.add_item(entry[3], entry[4])
+		queue_redraw()
 		return
 	if speaker:
 		if key in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
@@ -101,6 +129,9 @@ func _draw() -> void:
 	_rect(26, 46, 428, 1, EDGE)
 	_rect(26, 228, 428, 1, EDGE)
 
+	if board:
+		_draw_board()
+		return
 	if speaker:
 		var state: String = quests.mark(speaker, bag)
 		var heading := {"!":"Quest Offer", ".":"In Progress", "?":"Quest Ready", "":"Quest Complete"}
@@ -115,7 +146,7 @@ func _draw() -> void:
 		_text(270, 35, "Active %02d" % (quests.records.size() - quests.records.values().count(BOOK.DONE)), MUTED if completed else GOLD)
 		_text(355, 35, "Completed %02d" % quests.records.values().count(BOOK.DONE), GOLD if completed else MUTED)
 		_rect(355 if completed else 270, 39, 71 if completed else 53, 2, GOLD)
-		_text(30, 246, "W/S  Browse      Tab  Switch list", MUTED)
+		_text(30, 246, "W/S BROWSE    TAB LIST    B MILESTONES", MUTED)
 		_text(368, 246, "Q/Esc  Close", MUTED)
 		if ids.is_empty():
 			_empty()
@@ -204,3 +235,26 @@ func _details(id: int) -> void:
 	var gift := ITEMS.item(task.reward)
 	ICON.draw_icon(self, Vector2(310, 188), gift.color, gift.icon, 2)
 	_text(348, 209, gift.name, gift.color)
+
+func _counts() -> Array:
+	return [world.visited.size(), world.discoveries.size(), quests.records.values().count(BOOK.DONE),
+		world.visited.size(), world.claimed_treasures.size(), world.visited.size()]
+
+func _draw_board() -> void:
+	_text(29, 38, "Island milestones", GOLD, 16)
+	_text(365, 35, "%d / 6 claimed" % world.milestones.size(), MINT)
+	var counts := _counts()
+	for i in GOALS.size():
+		var entry: Array = GOALS[i]
+		var y := 52 + i * 28
+		var done: bool = world.milestones.has(i)
+		var ready: bool = counts[i] >= entry[2]
+		_rect(27, y, 426, 26, Color("#405956") if goal == i else INK)
+		_text(34, y + 11, entry[0], GOLD if goal == i else PALE)
+		_text(34, y + 22, entry[1], MUTED)
+		_text(212, y + 16, "%d/%d" % [mini(counts[i], entry[2]), entry[2]], MINT if ready else MUTED)
+		var gift := ITEMS.item(entry[3])
+		ICON.draw_icon(self, Vector2(260, y + 5), gift.color, gift.icon)
+		_text(281, y + 16, "%d %s" % [entry[4],gift.name], gift.color)
+		_text(400, y + 16, "CLAIMED" if done else "READY" if ready else "-", MUTED if done else MINT)
+	_text(29, 246, "W/S SELECT    E CLAIM    B JOURNAL    Q CLOSE", PALE)

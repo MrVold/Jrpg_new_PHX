@@ -58,7 +58,15 @@ func _refresh() -> void:
 	if inventory != null:
 		match mode:
 			"buy": ids.assign(CATALOG.SHOP.keys())
-			"craft": ids.assign(CATALOG.RECIPES.keys())
+			"craft":
+				# Keep starter recipes first. Show the class set before advanced gear.
+				for id: String in CATALOG.RECIPES:
+					if inventory.CLASSES.allows(inventory.class_id, id):
+						ids.append(id)
+				var index := ids.find("wind_pin") + 1
+				for id: String in CATALOG.CLASS_DROPS[inventory.class_id]:
+					ids.insert(index, id)
+					index += 1
 			"gear":
 				for slot: String in inventory.SLOTS:
 					ids.append(inventory.equipped(slot))
@@ -70,6 +78,15 @@ func _refresh() -> void:
 
 func handle_key(key: Key) -> void:
 	match key:
+		KEY_P:
+			if mode == "craft" and not ids.is_empty():
+				inventory.pin = "" if inventory.pin == ids[selected] else ids[selected]
+				feedback_ok = true
+				feedback = "RECIPE UNPINNED" if inventory.pin == "" else "RECIPE PINNED IN BAG"
+				inventory.changed.emit()
+			elif mode in ["bag", "sell"] and inventory.pin != "":
+				inventory.pin = ""
+				inventory.changed.emit()
 		KEY_UP, KEY_W:
 			selected = maxi(0, selected - 1)
 			feedback = ""
@@ -94,6 +111,10 @@ func _act(id: String) -> void:
 			feedback_ok = inventory.buy(id)
 			feedback = "BOUGHT " + label if feedback_ok else "NOT ENOUGH GOLD"
 		"sell":
+			if inventory.pin != "" and inventory.count(id) <= CATALOG.recipe(inventory.pin).get(id, 0):
+				feedback_ok = false
+				feedback = "NEEDED FOR PINNED RECIPE / P UNPIN TO SELL"
+				return
 			feedback_ok = inventory.sell(id)
 			feedback = "SOLD " + label if feedback_ok else "CANNOT SELL THIS ITEM"
 		"craft":
@@ -101,7 +122,7 @@ func _act(id: String) -> void:
 			if feedback_ok:
 				feedback = "CRAFTED " + label + " / EQUIP FROM BAG"
 			else:
-				var recipe: Dictionary = CATALOG.RECIPES[id]
+				var recipe: Dictionary = CATALOG.recipe(id)
 				for mat: String in recipe:
 					if inventory.count(mat) < recipe[mat]:
 						feedback = "FIND " + str(CATALOG.item(mat).name).to_upper() + " / " + CATALOG.SOURCES[mat]
@@ -156,20 +177,34 @@ func _draw() -> void:
 	if not feedback.is_empty():
 		_text(29, 229, feedback, READY if feedback_ok else MISSING)
 	elif mode == "craft":
-		_text(29, 229, "PRESS ENTER ON AN INCOMPLETE RECIPE FOR A MATERIAL HINT.", MUTED)
+		var chosen := ids[selected]
+		if CATALOG.CLASS_RECIPES.has(chosen):
+			var source: String = CATALOG.item(chosen).description
+			_text(29, 229, "B3 DROP / " + source.to_upper() + "   ENTER FOR MATERIAL HINT", MUTED)
+		else:
+			_text(29, 229, "PRESS ENTER ON AN INCOMPLETE RECIPE FOR A MATERIAL HINT.", MUTED)
+	elif mode in ["bag", "sell"] and inventory.pin != "":
+		var plan := CATALOG.recipe(inventory.pin)
+		var line: String = "P " + CATALOG.item(inventory.pin).name.to_upper() + " / "
+		for mat in plan:
+			if inventory.count(mat) < plan[mat]:
+				line += "%d %s  " % [plan[mat] - inventory.count(mat), CATALOG.item(mat).name.to_upper()]
+		_text(29, 229, line + ("READY" if inventory.can_craft(inventory.pin) else ""), GOLD)
 	elif mode in ["buy", "sell"]:
 		_text(29, 229, "PRICES ARE FOR ONE ITEM. EQUIPPED GEAR STAYS WITH YOU.", MUTED)
 	else:
 		_text(29, 229, "GEAR BONUSES" if mode == "gear" else inventory.class_label().to_upper(), GOLD)
 		var guard := _value(inventory.equipped_shield, "shield")
-		_right(451, 229, "ATK +%d   HP +%d   SPD +%d   GUARD %d" % [inventory.attack_bonus(), inventory.health_bonus(), inventory.speed_bonus(), guard], READY)
+		_right(451, 229, "ATK +%d   HP +%d   SPD %+d   GUARD %d" % [inventory.attack_bonus(), inventory.health_bonus(), inventory.speed_bonus(), guard], READY)
 	_box(26, 235, 428, 1, EDGE)
 	_text(29, 249, "W/S SELECT", PALE)
-	if mode != "craft":
+	if mode == "craft":
+		_text(108, 249, "P UNPIN" if inventory.pin == ids[selected] else "P PIN", READY)
+	else:
 		_text(108, 249, "A/D TABS", PALE)
 	var action: String = ACTIONS[mode]
 	if mode == "bag" and not ids.is_empty():
-		action = {"equipment": "EQUIP", "consumable": "USE"}.get(CATALOG.item(ids[selected]).get("type", ""), "")
+		action = {"equipment": "EQUIP", "consumable": "USE", "scroll": "USE"}.get(CATALOG.item(ids[selected]).get("type", ""), "")
 	if mode == "gear" and ids[selected].is_empty():
 		action = ""
 	if not action.is_empty():
@@ -178,7 +213,7 @@ func _draw() -> void:
 
 func _list() -> void:
 	if mode == "craft":
-		_text(31, 66, "RECIPES", GOLD)
+		_text(31, 66, inventory.class_label(), GOLD)
 	else:
 		var tabs := ["bag", "gear"] if mode in ["bag", "gear"] else ["buy", "sell"]
 		for i in range(2):
@@ -262,7 +297,10 @@ func _detail() -> void:
 	_text(248, 86, str(data.rarity).to_upper(), data.color)
 	if data.get("type") == "equipment":
 		_text(248, 106, "TWO HANDED" if CATALOG.two_handed(id) else str(data.slot).to_upper(), MUTED)
-		_text(248, 119, "%s +%d" % [STAT_NAMES[data.slot], _value(id, data.slot)], READY)
+		var effect := "%s +%d" % [STAT_NAMES[data.slot], _value(id, data.slot)]
+		if data.has("class_id") and data.speed:
+			effect += "  SPD %+d" % data.speed
+		_text(248, 119, effect, READY)
 		_preview(id)
 	else:
 		ICON.draw_icon(self, Vector2(381, 63), data.color, data.icon, 3)
@@ -280,7 +318,7 @@ func _detail() -> void:
 		_text(248, 147, "MATERIALS", GOLD)
 		_right(442, 147, "HAVE / NEED", MUTED)
 		var y := 166
-		var recipe: Dictionary = CATALOG.RECIPES[id]
+		var recipe: Dictionary = CATALOG.recipe(id)
 		for mat: String in recipe:
 			var item := CATALOG.item(mat)
 			var have: int = inventory.count(mat)
@@ -324,6 +362,8 @@ func _worn(id: String) -> void:
 	_right(442, 151, str(data.rarity).to_upper(), data.color)
 	_text(248, 170, str(data.name).to_upper(), PALE)
 	_text(248, 184, _trait(id), MUTED)
+	if data.has("class_id") and data.speed:
+		_right(442, 184, "SPD %+d" % data.speed, READY if data.speed > 0 else MISSING)
 	if slot == "shield" or CATALOG.two_handed(id):
 		_text(248, 201, "CLASS GEAR / SWAP FROM BAG", GOLD)
 		return
@@ -348,6 +388,10 @@ func _compare(id: String, slot: String) -> void:
 	var other := _conflict(id)
 	if not inventory.CLASSES.allows(inventory.class_id, id):
 		_text(248, 181, "OTHER CLASS / USE CLASS SCROLL", MISSING)
+	elif slot != "accessory" and _value(id, "accessory") != _value(current, "accessory"):
+		var delta_speed := _value(id, "accessory") - _value(current, "accessory")
+		_text(248, 181, _trait(id), MUTED)
+		_right(442, 181, "SPD %+d" % delta_speed, READY if delta_speed > 0 else MISSING)
 	elif not other.is_empty():
 		_text(248, 181, "RETURNS " + other.to_upper() + " TO BAG", MISSING)
 		_right(442, 181, "%s -%d" % [STAT_NAMES[other], _value(inventory.equipped(other), other)], MISSING)

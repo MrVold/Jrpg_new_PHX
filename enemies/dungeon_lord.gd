@@ -17,7 +17,7 @@ func motion(n, distance: float, toward: Vector2) -> Vector2:
 		if n.state_left <= 0:
 			var offset: Vector2 = n.target.global_position - n.global_position - center
 			if outer > 0 and offset.length() >= inner and offset.length() <= outer and n._can_see(n.target.global_position):
-				n.target.take_damage(2, n.aim_dir)
+				n.target.take_damage(n.melee_damage, n.aim_dir)
 			for angle in n.fan_angles:
 				n.cast_requested.emit(n.global_position, n.aim_dir.rotated(angle))
 			n.ai_state = "recover"
@@ -106,7 +106,8 @@ func draw(n, title: String, tint: Color) -> void:
 	for i in 5:
 		n.draw_rect(Rect2(-10 + 5 * i, bob - 31 - (i % 2) * 2, 3, 4), ART.DANGER if rage else ART.GOLD)
 	var label := title + (" II" if rage else " I")
-	n.draw_rect(Rect2(-53,-54,106,16), ART.INK)
+	var width := maxi(106, 6 * label.length() + 6)
+	n.draw_rect(Rect2(-width / 2,-54,width,16), ART.INK)
 	n.draw_string(ART.FONT, Vector2(-3 * label.length(), -45), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ART.LIGHT)
 	n.draw_rect(Rect2(-50,-43,100,3), Color("#5d4057"))
 	n.draw_rect(Rect2(-50,-43,roundi(100.0 * n.health / n.max_health),3), ART.DANGER if rage else tint)

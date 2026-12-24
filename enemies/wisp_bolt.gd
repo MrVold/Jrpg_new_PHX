@@ -1,6 +1,7 @@
 extends Area2D
 
 var direction := Vector2.DOWN
+var damage := 1
 var lifetime := 2.8
 var spent := false
 var age := 0.0
@@ -22,7 +23,7 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	spent = true
 	if body.is_in_group("player") and body.has_method("take_damage"):
-		body.call("take_damage", 1, direction)
+		body.call("take_damage", damage, direction)
 	queue_free()
 
 func _draw() -> void:

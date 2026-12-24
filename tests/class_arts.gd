@@ -27,7 +27,7 @@ func _run():
 	for role in range(7):
 		var action: String = ARTS.ACTIONS[role]
 		check(action.length() <= 15 and ARTS.DESCRIPTIONS[role].length() <= 63, action)
-		for i in 6:
+		for i in 9:
 			check(ARTS.NAMES[role][i].length() <= 15 and ARTS.DETAILS[role][i].length() <= 63, action + " text")
 		for upgraded in [false, true]:
 			hero.progression.mastery.fill(upgraded)

@@ -15,6 +15,27 @@ const ITEMS := {
 	"echo_fragment": {"name": "Echo Fragment", "rarity": "Rare", "color": Color("#a49add"), "icon": "crystal", "description": "A fragment that hums with a distant echo."},
 }
 const EQUIPMENT := {
+	"petal_rapier": {"name": "Petal Rapier", "rarity": "Rare", "color": Color("#f8abcb"), "icon": "blade", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 0, "speed": 14, "kind": "sword", "bonus": 3},
+	"petal_coat": {"name": "Petal Coat", "rarity": "Epic", "color": Color("#f799bf"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 0, "speed": 18, "hp": 2},
+	"dusk_saber": {"name": "Dusk Saber", "rarity": "Legendary", "color": Color("#d484a4"), "icon": "blade", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 0, "speed": -12, "kind": "sword", "bonus": 5},
+	"river_saber": {"name": "River Saber", "rarity": "Rare", "color": Color("#8bddd5"), "icon": "blade", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 1, "speed": 14, "kind": "sword", "bonus": 3},
+	"river_mail": {"name": "River Mail", "rarity": "Epic", "color": Color("#71d5cc"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 1, "speed": 10, "hp": 3},
+	"crest_blade": {"name": "Crest Blade", "rarity": "Legendary", "color": Color("#61b7af"), "icon": "blade", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 1, "speed": -12, "kind": "sword", "bonus": 5},
+	"bastion_edge": {"name": "Bastion Edge", "rarity": "Rare", "color": Color("#aabad3"), "icon": "blade", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 2, "speed": 14, "kind": "sword", "bonus": 4},
+	"bastion_plate": {"name": "Bastion Plate", "rarity": "Epic", "color": Color("#97abc9"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 2, "speed": -8, "hp": 5},
+	"crag_blade": {"name": "Crag Blade", "rarity": "Legendary", "color": Color("#8293ad"), "icon": "blade", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 2, "speed": -12, "kind": "sword", "bonus": 6},
+	"gale_brand": {"name": "Gale Brand", "rarity": "Rare", "color": Color("#ffae89"), "icon": "greatsword", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 3, "speed": 14, "kind": "greatsword", "bonus": 6},
+	"wolf_plate": {"name": "Wolf Plate", "rarity": "Epic", "color": Color("#ff9c6f"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 3, "speed": 0, "hp": 4},
+	"rift_cleaver": {"name": "Rift Cleaver", "rarity": "Legendary", "color": Color("#db865f"), "icon": "greatsword", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 3, "speed": -12, "kind": "greatsword", "bonus": 8},
+	"lark_bow": {"name": "Lark Bow", "rarity": "Rare", "color": Color("#aee491"), "icon": "bow", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 4, "speed": 14, "kind": "bow", "bonus": 3},
+	"lark_mantle": {"name": "Lark Mantle", "rarity": "Epic", "color": Color("#9cde79"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 4, "speed": 16, "hp": 2},
+	"thorn_bow": {"name": "Thorn Bow", "rarity": "Legendary", "color": Color("#86bf68"), "icon": "bow", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 4, "speed": -12, "kind": "bow", "bonus": 5},
+	"swift_twins": {"name": "Swift Twins", "rarity": "Rare", "color": Color("#8fcfdd"), "icon": "crossbow", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 5, "speed": 14, "kind": "repeater", "bonus": 1},
+	"scout_mail": {"name": "Scout Mail", "rarity": "Epic", "color": Color("#77c5d5"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 5, "speed": 8, "hp": 3},
+	"iron_twins": {"name": "Iron Twins", "rarity": "Legendary", "color": Color("#66a9b7"), "icon": "crossbow", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 5, "speed": -12, "kind": "repeater", "bonus": 3},
+	"mist_arbalest": {"name": "Mist Arbalest", "rarity": "Rare", "color": Color("#d4aff0"), "icon": "crossbow", "description": "Swift weapon from Sunbreaker.", "type": "equipment", "slot": "weapon", "class_id": 6, "speed": 14, "kind": "crossbow", "bonus": 6},
+	"siege_plate": {"name": "Siege Plate", "rarity": "Epic", "color": Color("#cb9ded"), "icon": "armor", "description": "Armor from Abyss Sentinel.", "type": "equipment", "slot": "armor", "class_id": 6, "speed": -2, "hp": 4},
+	"doom_arbalest": {"name": "Doom Arbalest", "rarity": "Legendary", "color": Color("#af87cc"), "icon": "crossbow", "description": "Heavy weapon from Storm Oracle.", "type": "equipment", "slot": "weapon", "class_id": 6, "speed": -12, "kind": "crossbow", "bonus": 8},
 	"might_tonic": {"name": "Might Tonic", "rarity": "Rare", "color": Color("#ffad67"), "icon": "potion", "description": "+2 damage for 30s. Replaces tonic.", "type": "consumable", "buff": "might"},
 	"haste_tonic": {"name": "Haste Tonic", "rarity": "Rare", "color": Color("#8bffbd"), "icon": "potion", "description": "+30 speed for 30s. Replaces tonic.", "type": "consumable", "buff": "haste"},
 	"oak_shield": {"name": "Oak Shield", "rarity": "Uncommon", "color": Color("#9bdebc"), "icon": "shield", "description": "Medium guard. Hold B to block.", "type": "equipment", "slot": "shield", "kind": "shield", "guard": 3},
@@ -57,6 +78,39 @@ const RECIPES := {
 	"tower_shield": {"warden_core": 1, "moss_shard": 3},
 	"star_crown": {"deep_sigil": 1, "moth_dust": 3, "wisp_essence": 2},
 }
+# Separate class blueprints keep the core workshop order stable.
+const CLASS_DROPS := [
+	["petal_rapier", "petal_coat", "dusk_saber"],
+	["river_saber", "river_mail", "crest_blade"],
+	["bastion_edge", "bastion_plate", "crag_blade"],
+	["gale_brand", "wolf_plate", "rift_cleaver"],
+	["lark_bow", "lark_mantle", "thorn_bow"],
+	["swift_twins", "scout_mail", "iron_twins"],
+	["mist_arbalest", "siege_plate", "doom_arbalest"],
+]
+const CLASS_RECIPES := {
+	"petal_rapier": {"moth_dust": 2, "moss_shard": 3, "slime_gel": 2},
+	"petal_coat": {"moth_dust": 2, "moss_shard": 4, "deep_sigil": 1},
+	"dusk_saber": {"moth_dust": 3, "deep_sigil": 2, "warden_core": 2},
+	"river_saber": {"tide_pearl": 2, "moss_shard": 3, "slime_gel": 2},
+	"river_mail": {"tide_pearl": 2, "moss_shard": 4, "deep_sigil": 1},
+	"crest_blade": {"tide_pearl": 3, "deep_sigil": 2, "warden_core": 2},
+	"bastion_edge": {"warden_core": 2, "moss_shard": 3, "slime_gel": 2},
+	"bastion_plate": {"warden_core": 2, "moss_shard": 4, "deep_sigil": 1},
+	"crag_blade": {"warden_core": 3, "deep_sigil": 2, "echo_fragment": 2},
+	"gale_brand": {"echo_fragment": 2, "moss_shard": 3, "slime_gel": 2},
+	"wolf_plate": {"echo_fragment": 2, "moss_shard": 4, "deep_sigil": 1},
+	"rift_cleaver": {"echo_fragment": 3, "deep_sigil": 2, "warden_core": 2},
+	"lark_bow": {"briar_seed": 2, "moss_shard": 3, "slime_gel": 2},
+	"lark_mantle": {"briar_seed": 2, "moss_shard": 4, "deep_sigil": 1},
+	"thorn_bow": {"briar_seed": 3, "deep_sigil": 2, "warden_core": 2},
+	"swift_twins": {"thorn_pollen": 2, "moss_shard": 3, "slime_gel": 2},
+	"scout_mail": {"thorn_pollen": 2, "moss_shard": 4, "deep_sigil": 1},
+	"iron_twins": {"thorn_pollen": 3, "deep_sigil": 2, "warden_core": 2},
+	"mist_arbalest": {"wisp_essence": 2, "moss_shard": 3, "slime_gel": 2},
+	"siege_plate": {"wisp_essence": 2, "moss_shard": 4, "deep_sigil": 1},
+	"doom_arbalest": {"wisp_essence": 3, "deep_sigil": 2, "warden_core": 2},
+}
 const SHOP := {
 	"moss_shard": 4, "slime_gel": 4, "briar_seed": 8, "tide_pearl": 10,
 	"healing_draught": 9, "greater_draught": 19, "trail_blade": 26,
@@ -77,6 +131,13 @@ const SOURCES := {
 	"astral_relic": "RARE MONSTER DROPS"
 }
 const SELL_PRICES := {
+	"petal_rapier": 36, "petal_coat": 55, "dusk_saber": 72,
+	"river_saber": 36, "river_mail": 55, "crest_blade": 72,
+	"bastion_edge": 36, "bastion_plate": 55, "crag_blade": 72,
+	"gale_brand": 36, "wolf_plate": 55, "rift_cleaver": 72,
+	"lark_bow": 36, "lark_mantle": 55, "thorn_bow": 72,
+	"swift_twins": 36, "scout_mail": 55, "iron_twins": 72,
+	"mist_arbalest": 36, "siege_plate": 55, "doom_arbalest": 72,
 	"class_scroll": 15,
 	"might_tonic": 7, "haste_tonic": 7,
 	"oak_shield": 10, "tower_shield": 21, "ash_bow": 14, "twin_bow": 18, "iron_crossbow": 24, "iron_brand": 23, "solar_brand": 100, "abyss_wall": 100, "storm_bolt": 100,
@@ -101,6 +162,14 @@ const TABLES := {
 }
 const BOSS_DROPS := {8: "ember_fang", 9: "reef_shell", 10: "veil_crown",
 	11: "solar_brand", 12: "abyss_wall", 13: "storm_bolt"}
+
+static func class_reward(class_id: int, species: int) -> String:
+	if class_id < 0 or class_id >= CLASS_DROPS.size() or species < 11 or species > 13:
+		return ""
+	return CLASS_DROPS[class_id][species - 11]
+
+static func recipe(id: String) -> Dictionary:
+	return CLASS_RECIPES.get(id, RECIPES.get(id, {}))
 
 static func roll(species: int, rng: RandomNumberGenerator, _depth: int = 0) -> String:
 	if BOSS_DROPS.has(species):

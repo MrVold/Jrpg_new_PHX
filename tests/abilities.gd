@@ -27,8 +27,8 @@ func _run():
 	assert(p.spend_stat(1) and hero.health == 7 and hero.max_health == 7)
 	assert(p.learn(0) and not p.learn(0) and not p.learn(1))
 	assert(p.award(25_000) >= 20)
-	assert(p.stat_points == 18 and p.skill_points == 11)
-	for i in range(1,12):
+	assert(p.stat_points == 18 and p.skill_points == 14)
+	for i in range(1,15):
 		assert(p.learn(i))
 	for i in range(3):
 		while p.spend_stat(i):

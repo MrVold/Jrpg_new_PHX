@@ -13,6 +13,7 @@ const PALE := Color("#fff1cc")
 const MUTED := Color("#9fc1c2")
 const EDGE := Color("#547080")
 const LABELS := {
+	"settings": "SETTINGS",
 	"continue": "CONTINUE", "new": "NEW GAME", "quit": "QUIT",
 	"resume": "RESUME", "save": "SAVE GAME", "title": "SAVE AND RETURN TO TITLE",
 	"exit": "SAVE AND QUIT", "cancel": "CANCEL", "replace": "START NEW GAME",
@@ -41,8 +42,8 @@ func show_page(screen: String, data: Dictionary, message := "", error := false) 
 	warning = error
 	landscape.visible = screen in ["title", "confirm"]
 	match screen:
-		"title": entries = ["continue", "new", "quit"]
-		"pause": entries = ["resume", "save", "title", "exit"]
+		"title": entries = ["continue", "new", "settings", "quit"]
+		"pause": entries = ["resume", "save", "title", "settings", "exit"]
 		"confirm": entries = ["cancel", "replace"]
 		"failed": entries = ["cancel", "retry", "discard"]
 	selected = 1 if screen == "title" and data.is_empty() else 0
@@ -56,8 +57,8 @@ func _process(delta: float) -> void:
 
 func _rect(index: int) -> Rect2:
 	match page:
-		"title": return Rect2(38, 111 + index * 27, 175, 23)
-		"pause": return Rect2(143, 89 + index * 26, 194, 22)
+		"title": return Rect2(38, 98 + index * 24, 175, 21)
+		"pause": return Rect2(143, 86 + index * 24, 194, 21)
 		"confirm": return Rect2(143, 134 + index * 26, 194, 22)
 	return Rect2(143, 112 + index * 26, 194, 22)
 
@@ -150,10 +151,10 @@ func _draw() -> void:
 	if page != "title":
 		draw_rect(Rect2(0, 0, 480, 270), Color("#0c1427af"))
 		if page == "pause":
-			_frame(Rect2(126, 33, 228, 199))
+			_frame(Rect2(126, 33, 228, 204))
 			_center(240, 59, "PAUSED", GOLD, 16)
 			_center(240, 76, PROGRESS.location(save_data), PALE)
-			_center(240, 212, note if note else "AUTOSAVE ON", Color("#ffb48e") if warning else MUTED)
+			_center(240, 222, note if note else "AUTOSAVE ON", Color("#ffb48e") if warning else MUTED)
 		elif page == "confirm":
 			_frame(Rect2(116, 69, 248, 132))
 			_center(240, 95, "NEW GAME", GOLD, 16)

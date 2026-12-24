@@ -10,7 +10,7 @@ const HERO := preload("res://player/player.gd")
 const LEVELS := preload("res://player/progression.gd")
 const QUESTS := preload("res://village/quests.gd")
 const CLASSES := preload("res://player/classes.gd")
-const VERSION := 4
+const VERSION := 5
 
 static func _area(parent: Node) -> Dictionary:
 	var mobs := []
@@ -33,7 +33,7 @@ static func capture(world) -> Dictionary:
 		"version": VERSION, "date": Time.get_datetime_string_from_system(false, true),
 		"zone": world.zone, "floor": floor_number, "position": hero.position,
 		"surface_position": surface_pos, "facing": hero.facing, "health": hero.health,
-		"class_id": bag.class_id, "class_history": world.class_history.duplicate(true),
+		"tips": world.seen_tips.keys(), "milestones": world.milestones.duplicate(), "pin": bag.pin, "class_id": bag.class_id, "class_history": world.class_history.duplicate(true),
 		"progression": hero.progression.snapshot(), "quests": world.quests.snapshot(),
 		"gold": bag.gold, "stacks": bag.stacks.duplicate(),
 		"shield": bag.equipped_shield, "guard": hero.guard, "guard_delay": hero.guard_delay,
@@ -63,14 +63,22 @@ static func _valid_area(area, size: Vector2) -> bool:
 			return false
 	return true
 
-static func _levels(data: Dictionary):
-	var state = data.get("progression")
-	if data.version < VERSION and state is Dictionary:
-		state = state.duplicate(true)
+static func _levels(data: Dictionary, profile = null):
+	var state = data.get("progression") if profile == null else profile
+	if data.version == VERSION or not state is Dictionary:
+		return state
+	state = state.duplicate(true)
+	if data.version < 4:
 		state.mastery = [false, false, false, false, false, false]
 		state.art_cd = 0.0
-	if data.version == 2 and state is Dictionary and state.get("skills") is Array and state.skills.size() == 9:
-		state.skills.append_array([false, false, false])
+	if state.get("skills") is Array:
+		if data.version == 2 and state.skills.size() == 9:
+			state.skills.append_array([false, false, false])
+		if state.skills.size() == 12:
+			state.skills.append_array([false, false, false])
+	if state.get("mastery") is Array and state.mastery.size() == 6:
+		state.mastery.append_array([false, false, false])
+	state.dispel_cd = 0.0
 	return state
 
 static func _valid_loadout(data: Dictionary) -> bool:
@@ -87,7 +95,7 @@ static func _valid_loadout(data: Dictionary) -> bool:
 	return data.get("tonic") in ["might", "haste"] if data.duration > 0 else data.get("tonic") == ""
 
 static func valid(data) -> bool:
-	if not data is Dictionary or data.get("version") not in [1, 2, 3, VERSION] or not data.get("date") is String:
+	if not data is Dictionary or data.get("version") not in [1, 2, 3, 4, VERSION] or not data.get("date") is String:
 		return false
 	if not data.get("zone") is Vector2i or not ISLAND.contains(data.zone):
 		return false
@@ -114,12 +122,27 @@ static func valid(data) -> bool:
 	if data.version >= 3 and not _valid_loadout(data):
 		return false
 	if data.version == VERSION:
+		if not data.get("pin") is String or (data.pin != "" and ITEMS.recipe(data.pin).is_empty()):
+			return false
+		if not data.get("milestones") is Array:
+			return false
+		var used := {}
+		for key in data.milestones:
+			if not key is int or key < 0 or key >= 6 or used.has(key):
+				return false
+			used[key] = true
+		if not data.get("tips") is Array:
+			return false
+		for id in data.tips:
+			if not id is String:
+				return false
+	if data.version >= 4:
 		if not CLASSES.valid_id(data.get("class_id")) or not data.get("class_history") is Dictionary:
 			return false
-		if not CLASSES.compatible(data.class_id, data.weapon, data.shield):
+		if not CLASSES.compatible(data.class_id, data.weapon, data.shield, data.armor):
 			return false
 		for id in data.class_history:
-			if not CLASSES.valid_id(id) or id == data.class_id or not LEVELS.valid(data.class_history[id]):
+			if not CLASSES.valid_id(id) or id == data.class_id or not data.class_history[id] is Dictionary or not LEVELS.valid(_levels(data, data.class_history[id])):
 				return false
 	if data.version >= 2:
 		if not LEVELS.valid(_levels(data)) or not QUESTS.valid(data.get("quests")):
@@ -154,8 +177,14 @@ static func location(data: Dictionary) -> String:
 static func restore(world, data: Dictionary) -> void:
 	var bag = world.inventory
 	if data.version == VERSION:
+		world.milestones = data.milestones.duplicate()
+		bag.pin = data.pin
+		for id in data.tips:
+			world.seen_tips[id] = true
+	if data.version >= 4:
 		bag.class_id = data.class_id
-		world.class_history = data.class_history.duplicate(true)
+		for id in data.class_history:
+			world.class_history[id] = _levels(data, data.class_history[id]).duplicate(true)
 	else:
 		bag.class_id = CLASSES.infer(data.weapon, data.armor, data.get("shield", "") if data.version >= 3 else "")
 	world.player.set_class(bag.class_id)

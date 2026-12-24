@@ -3,6 +3,9 @@ extends Control
 const FONT: Font = preload("res://art/pixel.fnt")
 const CATALOG := preload("res://world/island_catalog.gd")
 const COAST := preload("res://world/coast.gd")
+const DEPTHS := preload("res://dungeons/dungeon.gd")
+const MONSTER := preload("res://enemies/enemy.gd")
+const LOOT := preload("res://loot/loot_catalog.gd")
 const ATLAS := preload("res://world/atlas_canvas.gd")
 const MAP_RECT := Rect2(12, 30, 456, 211)
 const INK := Color("#202b38")
@@ -37,6 +40,9 @@ var dungeon_walls: Array = []
 var map_pos := CATALOG.START_POSITION
 var enemy_positions: Array[Vector2] = []
 var map_open := false
+var tip := ""
+var tip_left := 0.0
+var tips_paused := false
 var notice := ""
 var notice_left := 0.0
 var map_clip: Control
@@ -123,6 +129,9 @@ func show_notice(message: String) -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	if tip_left > 0 and not tips_paused:
+		tip_left = maxf(0, tip_left - delta)
+		queue_redraw()
 	if notice_left > 0:
 		notice_left = maxf(0, notice_left - delta)
 		queue_redraw()
@@ -155,24 +164,18 @@ func _draw() -> void:
 		draw_rect(Rect2(15, 45, 193, 3), INK)
 		draw_rect(Rect2(15, 45, floor(193.0 * p.xp / p.next_xp()), 3), aqua)
 		var x := 8
-		var art: String = preload("res://player/class_arts.gd").ACTIONS[hero.class_id]
-		var status := "V " + art + (" %dS" % ceili(hero.art_left) if hero.art_left > 0 else "")
-		_box(Rect2(x, 52, 12 + status.length() * 6, 16))
-		_text(Vector2(x + 6, 64), status, MUTED if hero.art_left > 0 else GOLD)
-		x += 14 + status.length() * 6
-		for i in [0, 1, 2]:
-			if not p.skills[[0, 3, 8][i]]:
+		var timers := [hero.art_left, p.cooldowns[0], p.cooldowns[1], p.cooldowns[2], p.dispel_cd]
+		for i in timers.size():
+			if timers[i] <= 0:
 				continue
-			var seconds := ceili(p.cooldowns[i])
-			var label: String = ["F", "R", "REVIVE"][i]
-			label += " %dS" % seconds if seconds else " OK"
+			var label := "%s %dS" % [["ART", "SPIN", "DASH", "REVIVE", "DISPEL"][i], ceili(timers[i])]
 			var width := label.length() * 6 + 12
 			_box(Rect2(x, 52, width, 16))
-			_text(Vector2(x + 6, 64), label, MUTED if seconds else aqua)
+			_text(Vector2(x + 6, 64), label, MUTED)
 			x += width + 2
 		if not hero.shield.is_empty():
 			_box(Rect2(7, 211, 93, 19))
-			_text(Vector2(14, 224), "B BLOCK %d/%d" % [int(hero.guard), hero.shield.guard], GOLD if hero.blocking else aqua)
+			_text(Vector2(14, 224), "GUARD %d/%d" % [int(hero.guard), hero.shield.guard], GOLD if hero.blocking else aqua)
 		if hero.buff_left > 0:
 			_box(Rect2(388, 211, 85, 19))
 			_text(Vector2(397, 224), "%s %dS" % [hero.buff_kind.to_upper(), ceili(hero.buff_left)], aqua)
@@ -180,10 +183,10 @@ func _draw() -> void:
 		_draw_dungeon_minimap()
 	else:
 		_draw_minimap()
-	_box(Rect2(7, 237, 466, 26))
-	_text(Vector2(15, 253), "WASD  J ATTACK  E USE  H HEAL", PALE)
-	_text(Vector2(201, 253), "M MAP  I BAG  Q QUESTS", GOLD)
-	_text(Vector2(345, 253), "C STATS K TREE L ART", Color("#89ead6"))
+	if tip_left > 0 and not tips_paused and not map_open:
+		var left := 240 - tip.length() * 3
+		_box(Rect2(left - 9, 239, tip.length() * 6 + 18, 21))
+		_text(Vector2(left, 253), tip, PALE)
 	if not prompt.is_empty() and not dungeon_mode and not map_open:
 		var w := prompt.length() * 6 + 20
 		_box(Rect2(240 - w / 2.0, 210, w, 19))
@@ -271,7 +274,14 @@ func _draw_atlas_frame() -> void:
 				_text(Vector2(336, 253), "T TRAVEL TO MARKET", GOLD)
 			elif atlas.selected in CATALOG.MARKETS:
 				_text(Vector2(351, 253), "MARKET / FORGE", GOLD)
-	_text(Vector2(13, 265), "DRAG PAN   WHEEL / + - ZOOM   HOME RESET   M CLOSE", PALE)
+	if is_instance_valid(atlas) and atlas.secrets.has(atlas.selected) and hero.class_id >= 0:
+		var species := DEPTHS.boss_species(CATALOG.location_id(atlas.selected))
+		var boss: String = MONSTER.BOSS_NAMES[species - MONSTER.SPECIES_COUNT]
+		var item := LOOT.item(LOOT.class_reward(hero.class_id, species))
+		_text(Vector2(13, 265), "B3 / %s / %s" % [boss, item.name.to_upper()], Color("#c4abff"))
+		_text(Vector2(411, 265), "M CLOSE", PALE)
+	else:
+		_text(Vector2(13, 265), "DRAG PAN   WHEEL / + - ZOOM   HOME RESET   M CLOSE", PALE)
 	draw_rect(Rect2(170, 12, 6, 6), Color("#ff925c"))
 	_text(Vector2(181, 19), "MARKET", PALE)
 	draw_rect(Rect2(232, 12, 6, 6), Color("#d69bea"))

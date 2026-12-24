@@ -11,6 +11,7 @@ const SLOTS := ["weapon", "armor", "accessory", "shield"]
 
 var stacks: Dictionary = {}
 var gold := 100
+var pin := ""
 var equipped_weapon := ""
 var equipped_armor := ""
 var equipped_accessory := ""
@@ -57,9 +58,9 @@ func sell(id: String) -> bool:
 	return true
 
 func can_craft(id: String) -> bool:
-	if not CATALOG.RECIPES.has(id):
+	var recipe := CATALOG.recipe(id)
+	if recipe.is_empty():
 		return false
-	var recipe: Dictionary = CATALOG.RECIPES[id]
 	for ingredient: String in recipe:
 		if count(ingredient) < recipe[ingredient]:
 			return false
@@ -68,10 +69,12 @@ func can_craft(id: String) -> bool:
 func craft(id: String) -> bool:
 	if not can_craft(id):
 		return false
-	var recipe: Dictionary = CATALOG.RECIPES[id]
+	var recipe := CATALOG.recipe(id)
 	for ingredient: String in recipe:
 		_adjust(ingredient, -int(recipe[ingredient]))
 	_adjust(id, 1)
+	if pin == id:
+		pin = ""
 	changed.emit()
 	return true
 
@@ -122,7 +125,10 @@ func health_bonus() -> int:
 	return int(CATALOG.item(equipped_armor).get("hp", 0))
 
 func speed_bonus() -> int:
-	return int(CATALOG.item(equipped_accessory).get("speed", 0))
+	var total := 0
+	for id in [equipped_accessory, equipped_weapon, equipped_armor]:
+		total += int(CATALOG.item(id).get("speed", 0))
+	return total
 
 func class_label() -> String:
 	return CLASSES.LABELS[class_id]
@@ -130,6 +136,8 @@ func class_label() -> String:
 func preview_class(id: String) -> String:
 	if CLASSES.allows(class_id, id):
 		return class_label()
+	if CATALOG.item(id).has("class_id"):
+		return CLASSES.LABELS[CATALOG.item(id).class_id]
 	return CLASSES.LABELS[CLASSES.infer(id, "", "")] if CATALOG.two_handed(id) else "GUARD" if CATALOG.item(id).slot == "shield" else "SWORD CLASS"
 
 # Return old gear and fit compatible items in one transaction. Supply a
@@ -159,6 +167,9 @@ func adopt_class(id: int, use_scroll: bool) -> bool:
 			return false
 		_adjust("class_scroll", -1)
 	class_id = id
+	if not CLASSES.allows(class_id, equipped_armor):
+		_adjust(equipped_armor, 1)
+		equipped_armor = ""
 	equipped_weapon = _fit(equipped_weapon, CLASSES.WEAPONS[id], "bonus")
 	equipped_shield = _fit(equipped_shield, CLASSES.SHIELDS[id], "guard")
 	changed.emit()

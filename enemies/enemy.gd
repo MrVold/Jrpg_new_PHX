@@ -6,6 +6,10 @@ signal cast_requested(origin: Vector2, direction: Vector2)
 
 enum Species { SLIME, PROWLER, WISP, WARDEN, MOTH, BLOOM, CRAB, SHADE, EMBER_KNIGHT, REEF_TITAN, VEIL_QUEEN, SUNBREAKER, ABYSS_SENTINEL, STORM_ORACLE }
 const SPECIES_COUNT := 8
+const BASE_HP := [3, 4, 3, 7, 3, 5, 5, 4, 20, 24, 18, 46, 54, 40]
+# By level 20 every stat rank can be purchased. Stop scaling there so
+# endless XP cannot make late encounters impossible for a finished build.
+const LEVEL_CAP := 20
 const FIRST_LORD := Species.SUNBREAKER
 const TOTAL_SPECIES := 14
 const LORD := preload("res://enemies/dungeon_lord.gd")
@@ -19,6 +23,11 @@ const SLAM_RADIUS := 55.0
 const ART := preload("res://enemies/monster_art.gd")
 @export_enum("Slime", "Briar Prowler", "Gloam Wisp", "Stone Warden", "Moon Moth", "Thorn Bloom", "Tide Pincer", "Echo Shade", "Ember Knight", "Reef Titan", "Veil Queen", "Sunbreaker", "Abyss Sentinel", "Storm Oracle") var species: int = Species.SLIME
 var charge_connected := false
+var level := 1
+var melee_damage := 1
+var bolt_damage := 1
+var _scaled_hp := 0
+var _remaining := 1.0
 var max_health := 3
 var health := 3
 var target: Node2D
@@ -36,12 +45,34 @@ var windup_time := 0.0
 var fan_angles: Array[float] = []
 
 func _ready() -> void:
-	max_health = [3, 4, 3, 7, 3, 5, 5, 4, 20, 24, 18, 46, 54, 40][species]
+	max_health = BASE_HP[species]
+	melee_damage = 2 if species >= SPECIES_COUNT else 1
 	if species >= FIRST_LORD:
 		lord = LORD.new()
 	health = max_health
 	flank_sign = 1.0 if int(position.x + position.y) % 2 == 0 else -1.0
 	add_to_group("enemies")
+
+func scale_to(hero_level: int) -> void:
+	var next := clampi(hero_level, 1, LEVEL_CAP)
+	if level == next or health <= 0 or is_queued_for_deletion():
+		return
+	# Keep the exact pre-rounding fraction across successive class changes.
+	# Applied damage and restored HP invalidate the previous estimate.
+	if health != _scaled_hp:
+		_remaining = float(health) / max_health
+	level = next
+	var base: int = BASE_HP[species]
+	var growth := 0.3 + base * 0.07 if species < SPECIES_COUNT else base * 0.075
+	max_health = base + roundi((level - 1) * growth)
+	health = max_health if _remaining >= 1.0 else clampi(roundi(_remaining * max_health), 1, max_health - 1)
+	# Avoid pushing a raging boss out of phase two on an odd HP total.
+	if species >= SPECIES_COUNT and _remaining <= 0.5:
+		health = mini(health, max_health / 2)
+	_scaled_hp = health
+	bolt_damage = 1 + int(level >= 10)
+	melee_damage = 2 + int(level >= 8) + int(level >= 18) if species >= SPECIES_COUNT else bolt_damage
+	queue_redraw()
 
 func _physics_process(delta: float) -> void:
 	age += delta
@@ -69,7 +100,7 @@ func _physics_process(delta: float) -> void:
 				elif ai_state == "lunge":
 					desired = aim_dir * 100.0
 					if distance < 22:
-						target.call("take_damage", 1, aim_dir)
+						target.call("take_damage", melee_damage, aim_dir)
 					if state_left <= 0:
 						ai_state = "recover"
 						state_left = 0.5
@@ -91,7 +122,7 @@ func _physics_process(delta: float) -> void:
 				elif ai_state == "lunge":
 					desired = aim_dir * 135.0
 					if distance < 22:
-						target.call("take_damage", 1, aim_dir)
+						target.call("take_damage", melee_damage, aim_dir)
 					if state_left <= 0:
 						ai_state = "recover"
 						state_left = 0.45
@@ -156,7 +187,7 @@ func _physics_process(delta: float) -> void:
 				elif ai_state == "lunge":
 					desired = aim_dir * 155.0
 					if distance < 23:
-						target.call("take_damage", 1, aim_dir)
+						target.call("take_damage", melee_damage, aim_dir)
 					if state_left <= 0:
 						ai_state = "recover"
 						state_left = 0.7
@@ -194,7 +225,7 @@ func _physics_process(delta: float) -> void:
 				elif ai_state == "lunge":
 					desired = aim_dir * 120.0
 					if distance < 25:
-						target.call("take_damage", 1, aim_dir)
+						target.call("take_damage", melee_damage, aim_dir)
 					if state_left <= 0:
 						ai_state = "recover"
 						state_left = 0.85
@@ -252,7 +283,7 @@ func _boss_motion(distance: float, toward: Vector2) -> Vector2:
 						ai_state = "slam"
 						state_left = 0.24
 						if distance <= SLAM_RADIUS and _can_see(target.global_position):
-							target.call("take_damage", 2, toward)
+							target.call("take_damage", melee_damage, toward)
 					Species.VEIL_QUEEN:
 						for angle in fan_angles:
 							cast_requested.emit(global_position, aim_dir.rotated(angle))
@@ -263,7 +294,7 @@ func _boss_motion(distance: float, toward: Vector2) -> Vector2:
 		"charge":
 			if not charge_connected and distance <= 23.0 and _can_see(target.global_position):
 				charge_connected = true
-				target.call("take_damage", 2, aim_dir)
+				target.call("take_damage", melee_damage, aim_dir)
 			if state_left > 0.0:
 				return aim_dir * CHARGE_SPEED
 			ai_state = "recover"
@@ -304,7 +335,7 @@ func _boss_motion(distance: float, toward: Vector2) -> Vector2:
 
 func _contact(distance: float, toward: Vector2, cooldown: float) -> void:
 	if distance <= 20 and attack_timer <= 0 and target.has_method("take_damage"):
-		target.call("take_damage", 1, toward)
+		target.call("take_damage", melee_damage, toward)
 		attack_timer = cooldown
 
 func _can_see(point: Vector2) -> bool:
@@ -351,10 +382,11 @@ func take_damage(amount: int, direction: Vector2 = Vector2.ZERO) -> void:
 func _draw() -> void:
 	if species >= SPECIES_COUNT:
 		var index := species - SPECIES_COUNT
+		var title := "L%d %s" % [level, BOSS_NAMES[index]]
 		if lord:
-			lord.draw(self, BOSS_NAMES[index], BOSS_TINTS[index])
+			lord.draw(self, title, BOSS_TINTS[index])
 			return
-		BOSS_ART.draw_boss(self, index, BOSS_NAMES[index], BOSS_TINTS[index])
+		BOSS_ART.draw_boss(self, index, title, BOSS_TINTS[index])
 		return
 	ART.draw_species(self, species, age, ai_state, aim_dir, hurt_timer > 0)
 	if ai_state == "windup":
@@ -368,7 +400,11 @@ func _draw() -> void:
 			draw_rect(Rect2(trail, Vector2(3, 2)), Color("#ffcf7780"))
 	elif ai_state == "recover":
 		draw_rect(Rect2(-4, 11, 8, 2), Color("#8ba5b480"))
-	if health < max_health:
+	if health < max_health or ai_state == "windup":
+		var label := "L%d" % level
+		var left := -14 - label.length() * 6
+		draw_rect(Rect2(left - 1, -24, label.length() * 6 + 1, 10), Color("#181933e8"))
+		draw_string(BOSS_ART.FONT, Vector2(left, -15), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, BOSS_ART.LIGHT)
 		draw_rect(Rect2(-12, -20, 24, 3), Color("#242746"))
 		draw_rect(Rect2(-11, -19, 22.0 * float(health) / max_health, 1), Color("#ff819b"))
 	if number_timer > 0:

@@ -9,6 +9,7 @@ func _capture() -> void:
 		scene.start_class = 2
 	if "--mastery" in OS.get_cmdline_user_args():
 		scene.start_class = 5
+	scene.tips_enabled = false
 	root.add_child(scene)
 	current_scene = scene
 	var zoom_map := "--map-zoom" in OS.get_cmdline_user_args()

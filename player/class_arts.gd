@@ -13,33 +13,40 @@ const DESCRIPTIONS := [
 ]
 const COOLDOWNS := [4.5, 5.0, 9.0, 6.0, 6.0, 7.0, 6.5]
 const PATHS := [
-	["RIPOSTE", "FENCING"], ["VANGUARD", "BUCKLER"], ["CITADEL", "IRON WILL"],
-	["QUAKE", "FURY"], ["SKIRMISH", "MARKSMAN"], ["DEMOLITION", "GUNNER"], ["SIEGE", "HUNTER"]
+	["RIPOSTE", "FENCING", "RIPPLE"], ["VANGUARD", "BUCKLER", "OUTRIDER"], ["CITADEL", "IRON WILL", "RAMPART"],
+	["QUAKE", "FURY", "WARBAND"], ["SKIRMISH", "MARKSMAN", "KITE"], ["DEMOLITION", "GUNNER", "AMBUSH"], ["SIEGE", "HUNTER", "FORTIFY"]
 ]
 const NAMES := [
-	["READ INTENT","REPRISAL","SECOND WIND","FOOTWORK","LUNGE","FINISHER"],
-	["MOMENTUM","RAM","RALLY","QUICK GUARD","REBOUND","LIGHT SHIELD"],
-	["DEEP ROOTS","SPIKES","SANCTUARY","MARCH","REINFORCED","RETRIBUTION"],
-	["SHORT FUSE","FISSURE","CATACLYSM","BLOOD RUSH","REND","LAST STAND"],
-	["FLEET","RAIN","SAFE LANDING","LONG SHOT","BROADHEAD","EAGLE EYE"],
-	["TRIPWIRE","SHRAPNEL","CHAIN BLAST","QUICK DRAW","TWIN FANG","SCAVENGER"],
-	["BALLISTA","BREACH","IMPALE","HEAVY FLETCH","CRANK","EXECUTION"],
+	["READ INTENT","REPRISAL","SECOND WIND","FOOTWORK","LUNGE","FINISHER","SURE STEP","FLOW","ECHO CUT"],
+	["MOMENTUM","RAM","RALLY","QUICK GUARD","REBOUND","LIGHT SHIELD","SAFE STOP","LONG ARM","BASH"],
+	["DEEP ROOTS","SPIKES","SANCTUARY","MARCH","REINFORCED","RETRIBUTION","RESERVE","UNBROKEN","PAYBACK"],
+	["SHORT FUSE","FISSURE","CATACLYSM","BLOOD RUSH","REND","LAST STAND","STONE SKIN","FEAST","REAP"],
+	["FLEET","RAIN","SAFE LANDING","LONG SHOT","BROADHEAD","EAGLE EYE","QUICK NOCK","FORK","SPLINTER"],
+	["TRIPWIRE","SHRAPNEL","CHAIN BLAST","QUICK DRAW","TWIN FANG","SCAVENGER","SCATTER","DUST VEIL","FUSILLADE"],
+	["BALLISTA","BREACH","IMPALE","HEAVY FLETCH","CRANK","EXECUTION","BRACE","HARPOON","BLAST"],
 ]
 const DETAILS := [
 	["Increase the parry window to 0.9s.", "Deal 3 extra damage on a successful counter.", "Heal 1 HP after a successful parry.",
-	"Gain 14 movement speed.", "Gain 9 pixels of sword reach.", "Every third sword swing deals 3 extra damage."],
+	"Gain 14 movement speed.", "Gain 9 pixels of sword reach.", "Every third sword swing deals 3 extra damage.",
+	"Parry to gain 0.4 more seconds of immunity.", "Parry to cut 1.5 seconds from the next Riposte.", "Your first swing within 3s of a parry hits twice."],
 	["Rush 30 pixels farther.", "Rush deals 2 extra damage.", "Recover 2 guard when you rush.",
-	"Recover guard faster while resting.", "Block a hit to cut 1s from the rush cooldown.", "Walk at 80 percent speed while guarding."],
+	"Recover guard faster while resting.", "Block a hit to cut 1s from the rush cooldown.", "Walk at 80 percent speed while guarding.",
+	"Keep 0.5 seconds of immunity after a rush.", "Your first swing within 3s of a rush reaches 18 pixels farther.", "That swing hits all around you for 3 extra damage."],
 	["Extend Bastion by 1 second.", "Reflect 2 more damage per absorbed hit.", "Heal 2 HP when you activate Bastion.",
-	"Gain 12 movement speed.", "Guard regenerates even while blocking.", "A normal block deals 2 damage to nearby enemies."],
+	"Gain 12 movement speed.", "Guard regenerates even while blocking.", "A normal block deals 2 damage to nearby enemies.",
+	"Restore 2 guard when you activate Bastion.", "Breaking guard protects you for an extra 0.6 seconds.", "A broken guard cuts 3s from your Bastion cooldown."],
 	["Reduce slam charge time to 0.4s.", "Expand the slam radius from 68 to 94 pixels.", "Deal 4 extra slam damage.",
-	"Each kill cuts 1s from the slam cooldown.", "Normal sweeps reach 12 pixels farther.", "At half HP or less your sword deals 3 extra damage."],
+	"Each kill cuts 1s from the slam cooldown.", "Normal sweeps reach 12 pixels farther.", "At half HP or less your sword deals 3 extra damage.",
+	"Ignore incoming damage while charging the slam.", "Recover 1 HP for a kill during your slam.", "The first swing within 3s of a slam hits all around you."],
 	["Leap back 24 pixels farther.", "Fire five arrows instead of three on a leap.", "Leap immunity lasts 0.9s.",
-	"Arrows travel 70 pixels farther.", "Arrows pass through one extra enemy.", "Deal 2 extra damage after 120 pixels of flight."],
+	"Arrows travel 70 pixels farther.", "Arrows pass through one extra enemy.", "Deal 2 extra damage after 120 pixels of flight.",
+	"After a leap your next shot within 3s flies 150 pixels faster.", "That shot splits into a fan of three arrows.", "The center arrow of that fan deals 3 extra damage."],
 	["Increase mine trigger and blast distances by 20 pixels.", "Add 3 damage to the explosion.", "A triggered mine explodes again after 0.5s.",
-	"Cut the delay between paired shots in half.", "The second shot of each pair deals 1 more damage.", "Each kill cuts 1.5s from the mine cooldown."],
+	"Cut the delay between paired shots in half.", "The second shot of each pair deals 1 more damage.", "Each kill cuts 1.5s from the mine cooldown.",
+	"Move 18 pixels per second faster with a mine planted.", "A mine detonation grants 0.6 seconds of immunity.", "Your next pair within 3s of a blast pierces another target."],
 	["Siege Bolt travels 120 pixels farther.", "Pierce up to seven foes with Siege Bolt.", "Deal 5 extra Siege Bolt damage.",
-	"Bolts travel 120 pixels per second faster.", "Reload your crossbow 15 percent faster.", "Each target pierced increases bolt damage by 2."],
+	"Bolts travel 120 pixels per second faster.", "Reload your crossbow 15 percent faster.", "Each target pierced increases bolt damage by 2.",
+	"Gain 0.5 seconds of immunity when you shoot Siege Bolt.", "Fire within 3s of Siege Bolt for 100 more pixels of range.", "That bolt deals 3 extra damage to each target."],
 ]
 
 
@@ -50,6 +57,8 @@ var radius := 0.0
 var flash_pos := Vector2.ZERO
 var triggered := false
 var swings := 0
+# A short follow-up window belongs to the current encounter, like an armed mine.
+var follow_up := 0.0
 
 func cast(hero) -> void:
 	var m: Array = hero.progression.mastery
@@ -68,6 +77,8 @@ func cast(hero) -> void:
 				hero.guard = minf(hero.shield.get("guard", 0), hero.guard + 2.0)
 		Role.BULWARK:
 			active = 3.0 if m[0] else 2.0
+			if m[6]:
+				hero.guard = minf(hero.shield.get("guard", 0), hero.guard + 2.0)
 			if m[2]:
 				hero.heal(2)
 		Role.SLAYER:
@@ -82,13 +93,17 @@ func cast(hero) -> void:
 			triggered = false
 		Role.ARBALIST:
 			hero._fire(false, false, true)
+			if m[6]:
+				hero.invulnerable_left = maxf(hero.invulnerable_left, 0.5)
+			if m[7]:
+				follow_up = 3.0
 	hero.queue_redraw()
 
-func _burst(hero, center: Vector2, reach: float, damage: int) -> void:
+func _burst(hero, center: Vector2, reach: float, damage: int) -> int:
 	flash_pos = center
 	radius = reach
 	flash = 0.28
-	hero._hit_enemies(reach, damage, false, false, center)
+	return hero._hit_enemies(reach, damage, false, false, center)
 
 func intercept(hero, amount: int) -> bool:
 	if active <= 0.0 or amount <= 0:
@@ -97,13 +112,19 @@ func intercept(hero, amount: int) -> bool:
 	match hero.class_id:
 		Role.DUELIST:
 			active = 0.0
-			hero.invulnerable_left = 0.5
+			hero.invulnerable_left = 0.9 if m[6] else 0.5
+			if m[7]:
+				hero.art_left = maxf(0.0, hero.art_left - 1.5)
+			if m[8]:
+				follow_up = 3.0
 			_burst(hero, hero.global_position, 72.0, hero.attack_bonus + (8 if m[1] else 5))
 			if m[2]:
 				hero.heal(1)
 		Role.BULWARK:
 			hero.invulnerable_left = 0.35
 			_burst(hero, hero.global_position, 60.0, amount + (4 if m[1] else 2))
+		Role.SLAYER:
+			return m[6]
 		Role.GUARD:
 			return true
 		_:
@@ -116,6 +137,10 @@ func _mine(hero, delta: float, m: Array) -> void:
 		for enemy in hero.get_tree().get_nodes_in_group("enemies"):
 			if not enemy.is_queued_for_deletion() and origin.distance_to(enemy.global_position) <= 36.0 + wider:
 				triggered = true
+				if m[7]:
+					hero.invulnerable_left = maxf(hero.invulnerable_left, 0.6)
+				if m[8]:
+					follow_up = 3.0
 				_burst(hero, origin, 66.0 + wider, hero.attack_bonus + (10 if m[1] else 7))
 				active = 0.5 if m[2] else 0.0
 				return
@@ -124,6 +149,7 @@ func _mine(hero, delta: float, m: Array) -> void:
 		_burst(hero, origin, 66.0 + wider, hero.attack_bonus + (10 if m[1] else 7))
 
 func tick(hero, delta: float) -> bool:
+	follow_up = maxf(0.0, follow_up - delta)
 	flash = maxf(0.0, flash - delta)
 	if active <= 0.0:
 		return false
@@ -135,13 +161,23 @@ func tick(hero, delta: float) -> bool:
 	active = maxf(0.0, active - delta)
 	match hero.class_id:
 		Role.GUARD:
+			if active <= 0.0 and m[6]:
+				hero.invulnerable_left = maxf(hero.invulnerable_left, 0.5)
+				if m[7]:
+					follow_up = 3.0
 			hero.move_and_collide(hero.facing * 430.0 * dt)
 			hero._hit_enemies(25, hero.attack_bonus + (5 if m[1] else 3), false, true)
 		Role.ARCHER:
+			if active <= 0.0 and m[6]:
+				follow_up = 3.0
 			hero.move_and_collide(-hero.facing * 400.0 * dt)
 		Role.SLAYER:
 			if active <= 0.0:
-				_burst(hero, hero.global_position, 94.0 if m[1] else 68.0, hero.attack_bonus + (10 if m[2] else 6))
+				var kills: int = _burst(hero, hero.global_position, 94.0 if m[1] else 68.0, hero.attack_bonus + (10 if m[2] else 6))
+				if m[7] and kills:
+					hero.heal(1)
+				if m[8]:
+					follow_up = 3.0
 		Role.BULWARK:
 			hero.blocking = true
 		_:

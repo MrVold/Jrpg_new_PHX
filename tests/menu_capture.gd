@@ -37,6 +37,8 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	game.queue_free()
 	await process_frame
+	if DisplayServer.get_name() != "headless":
+		await create_timer(0.18).timeout
 	await process_frame
 	quit()
 

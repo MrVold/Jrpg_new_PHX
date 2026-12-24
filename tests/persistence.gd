@@ -171,7 +171,7 @@ func _check_dungeon() -> void:
 	press(KEY_ESCAPE)
 	click_entry(2)
 	check(paused and game.menu.warning and game.world != null, "Save and return blocked on write failure")
-	click_entry(3)
+	click_entry(4)
 	check(paused and game.menu.page == "failed" and game.menu.selected == 0, "Failed quit can be cancelled")
 	press(KEY_ESCAPE)
 	check(game.menu.page == "pause", "Cancel keeps the current game")

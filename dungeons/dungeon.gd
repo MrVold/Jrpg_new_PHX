@@ -23,6 +23,7 @@ var title := "MOONWELL"
 var theme_id := 0
 var level := 1
 var hero
+var legacy_hp := false
 var original_parent: Node
 var original_position: Vector2
 var entrance_id := 0
@@ -35,6 +36,9 @@ var partitions: Array[Rect2] = []
 var prompt_state := 0
 var chest := Vector2(740, 260)
 var treasure_claimed := false
+
+static func boss_species(id: int) -> int:
+	return FIRST_LORD + posmod(id + 1, BOSS_COUNT)
 
 func enter(player, id: int = 0, claimed: bool = false, start_floor := 1, saved_area: Dictionary = {}) -> void:
 	hero = player
@@ -103,16 +107,20 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 		if saved_area.is_empty():
 			mob.species = (i + number + entrance_id) % SPECIES_COUNT
 			if number == FLOORS and i == spawn_x.size() - 1:
-				mob.species = FIRST_LORD + posmod(entrance_id + 1, BOSS_COUNT)
+				mob.species = boss_species(entrance_id)
 			mob.position = Vector2(spawn_x[i], 285 if i % 2 == 0 else 355)
 		else:
 			mob.species = inhabitants[i][0]
 			mob.position = inhabitants[i][1]
 		contents.add_child(mob)
+		if not legacy_hp:
+			mob.scale_to(hero.progression.level)
 		if not saved_area.is_empty():
 			mob.health = mini(mob.max_health, inhabitants[i][2])
+		if legacy_hp:
+			mob.scale_to(hero.progression.level)
 		enemy_spawned.emit(mob)
-		mob.cast_requested.connect(_cast)
+		mob.cast_requested.connect(_cast.bind(mob))
 	hero.attack_left = 0.0
 	hero.velocity = Vector2.ZERO
 	hero.position = down - Vector2(35, 0) if from_below else up + Vector2(35, 0)
@@ -126,10 +134,11 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 	floor_changed.emit(level, FLOORS)
 	queue_redraw()
 
-func _cast(origin: Vector2, direction: Vector2) -> void:
+func _cast(origin: Vector2, direction: Vector2, caster) -> void:
 	var bolt = BOLT.instantiate()
 	bolt.position = to_local(origin) + direction * 12
 	bolt.direction = direction
+	bolt.damage = caster.bolt_damage
 	contents.add_child(bolt)
 	bolt.add_to_group("bolts")
 

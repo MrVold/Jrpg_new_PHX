@@ -14,12 +14,16 @@ static func valid_id(id) -> bool:
 
 static func allows(id: int, item_id: String) -> bool:
 	var item := ITEMS.item(item_id)
+	if item.has("class_id") and item.class_id != id:
+		return false
 	match item.get("slot", ""):
 		"weapon": return KINDS[id] == item.get("kind", "sword")
 		"shield": return id == Id.BULWARK or (id == Id.GUARD and item_id == "oak_shield")
 	return true
 
-static func compatible(id: int, weapon: String, shield: String) -> bool:
+static func compatible(id: int, weapon: String, shield: String, armor: String = "") -> bool:
+	if not allows(id, armor):
+		return false
 	return (weapon != "" or KINDS[id] == "sword") and (shield != "" or SHIELDS[id] == "") and allows(id, weapon) and allows(id, shield)
 
 static func infer(weapon: String, armor: String, shield: String) -> int:

@@ -71,6 +71,6 @@ func _test():
 	scene = WORLD.instantiate()
 	scene.initial_state = old
 	root.add_child(scene)
-	assert(scene.player.progression.skills.size() == 12 and scene.inventory.equipped_shield == "")
+	assert(scene.player.progression.skills.size() == 15 and scene.inventory.equipped_shield == "")
 	print("Classes and dungeon bosses PASS")
 	quit()

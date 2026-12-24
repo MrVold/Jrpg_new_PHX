@@ -13,9 +13,9 @@ const PALE := Color("#fff1cc")
 const MUTED := Color("#afc7c6")
 const GOLD := Color("#ffd079")
 const AQUA := Color("#82efd5")
-const COLORS := [Color("#ff9a79"), Color("#78e2cf"), Color("#d0abff"), GOLD]
-const BRANCHES := ["ARMS", "WIND", "SPIRIT", "ALCHEMY"]
-const NAMES := ["CYCLONE", "LONG EDGE", "AFTERSHOCK", "SLIPSTREAM", "RAZOR WIND", "TAILWIND", "SIPHON", "VEIL", "PHOENIX", "REMEDY", "INFUSION", "ELIXIR"]
+const COLORS := [Color("#ff9a79"), Color("#78e2cf"), Color("#d0abff"), GOLD, Color("#89bfff")]
+const BRANCHES := ["ARMS", "WIND", "SPIRIT", "ALCHEMY", "WARD"]
+const NAMES := ["CYCLONE", "LONG EDGE", "AFTERSHOCK", "SLIPSTREAM", "RAZOR WIND", "TAILWIND", "SIPHON", "VEIL", "PHOENIX", "REMEDY", "INFUSION", "ELIXIR", "DISPEL", "SHATTER", "RECLAIM"]
 const DETAILS := [
 	"F   Spin plus guard recovery or a ranged volley.   5s cooldown",
 	"Add 12 pixels of melee reach or 90 pixels of shot range.",
@@ -29,6 +29,9 @@ const DETAILS := [
 	"Healing draughts restore 1 extra HP. Press H for a quick heal.",
 	"Might and Haste tonics last 45 seconds instead of 30.",
 	"Drinking a Might or Haste tonic also restores 3 HP.",
+	"G   Erase hostile bolts within 92 pixels. 8s cooldown.",
+	"Dispel a bolt to deal 4 damage to foes within 92 pixels.",
+	"Dispel a bolt to cut 2 seconds from your class cooldown.",
 ]
 const STATS := ["POWER", "VIGOR", "HASTE"]
 const BONUSES := ["+1 ATTACK", "+1 MAX HP", "+6 SPEED"]
@@ -46,16 +49,19 @@ const GLYPHS := [
 	[56, 16, 16, 124, 238, 198, 238, 124, 56],
 	[254, 68, 40, 16, 16, 40, 84, 124, 254],
 	[56, 16, 146, 124, 495, 124, 146, 16, 56],
+	[16, 124, 455, 273, 297, 146, 84, 40, 16],
+	[273, 146, 56, 84, 455, 84, 56, 146, 273],
+	[16, 112, 240, 498, 274, 258, 132, 120, 0],
 ]
 
 const CLASS_GLYPHS := [
-	[7, 1, 6, 5, 4, 2],
-	[3, 4, 6, 10, 7, 5],
-	[10, 2, 6, 5, 7, 8],
-	[10, 4, 2, 5, 1, 6],
-	[3, 4, 7, 1, 5, 8],
-	[0, 2, 11, 5, 4, 6],
-	[1, 4, 2, 3, 10, 8],
+	[7, 1, 6, 5, 4, 2, 3, 14, 1],
+	[3, 4, 6, 10, 7, 5, 12, 4, 13],
+	[10, 2, 6, 5, 7, 8, 7, 13, 14],
+	[10, 4, 2, 5, 1, 6, 7, 6, 13],
+	[3, 4, 7, 1, 5, 8, 4, 2, 3],
+	[0, 2, 11, 5, 4, 6, 3, 7, 4],
+	[1, 4, 2, 3, 10, 8, 12, 4, 13],
 ]
 
 var hero
@@ -107,7 +113,7 @@ func handle_key(key: Key) -> void:
 		if key in [KEY_UP, KEY_W]: row -= 1
 		if key in [KEY_DOWN, KEY_S]: row += 1
 		if page == Page.CLASS:
-			mastery = posmod(col, 2) * 3 + posmod(row, 3)
+			mastery = posmod(col, 3) * 3 + posmod(row, 3)
 		else:
 			skill = posmod(col, BRANCHES.size()) * 3 + posmod(row, 3)
 	elif key in [KEY_UP, KEY_W, KEY_LEFT, KEY_A]:
@@ -166,13 +172,13 @@ func _class_tree() -> void:
 	var cooldown := "CD %sS" % str(ARTS.COOLDOWNS[id])
 	_text(394, 59, "%dS LEFT" % ceili(hero.art_left) if hero.art_left > 0 else cooldown, MUTED)
 	_text(23, 74, ARTS.DESCRIPTIONS[id].to_upper())
-	for branch in 2:
-		var x := 20 + branch * 224
+	for branch in 3:
+		var x := 20 + branch * 148
 		var tint: Color = COLORS[branch]
 		var path: String = ARTS.PATHS[id][branch].to_upper()
-		for offset in [2, 163]:
-			draw_rect(Rect2(x + offset, 86, 51, 1), tint.darkened(0.45))
-		_text(x + 108 - path.length() * 3, 90, path, tint)
+		for offset in [2, 119]:
+			draw_rect(Rect2(x + offset, 86, 21, 1), tint.darkened(0.45))
+		_text(x + 70 - path.length() * 3, 90, path, tint)
 		for tier in 3:
 			var i := branch * 3 + tier
 			var y := 95 + tier * 29
@@ -183,12 +189,12 @@ func _class_tree() -> void:
 				draw_rect(Rect2(x + 16, y - 5, 2, 5), tint if unlocked else EDGE)
 			var color: Color = tint if unlocked else Color("#768c9f")
 			var fill := PANEL.lerp(tint, 0.18 if known else 0.0) if unlocked else Color("#1c2d40")
-			_frame(Rect2(x, y, 216, 24), GOLD if focus else tint if known else EDGE, fill)
+			_frame(Rect2(x, y, 140, 24), GOLD if focus else tint if known else EDGE, fill)
 			if focus:
 				draw_rect(Rect2(x + 1, y + 1, 2, 22), GOLD)
 			_icon(CLASS_GLYPHS[id][i], x + 8, y + 3, color)
-			_text(x + 35, y + 16, ARTS.NAMES[id][i].to_upper(), PALE if unlocked else MUTED)
-			_text(x + 162, y + 16, "LEARNED" if known else "1 PT" if unlocked else "LOCKED", color)
+			_text(x + 31, y + 16, ARTS.NAMES[id][i].to_upper(), PALE if unlocked else MUTED)
+			_text(x + 112, y + 16, "SET" if known else "1 PT" if unlocked else "LOCK", color)
 	var status := "LEARNED" if progress.mastery[mastery] else "ENTER TO LEARN" if progress.can_master(mastery) else "LEVEL UP FOR A POINT"
 	if mastery % 3 != 0 and not progress.mastery[mastery - 1]:
 		status = "REQUIRES " + ARTS.NAMES[id][mastery - 1].to_upper()
@@ -199,11 +205,11 @@ func _class_tree() -> void:
 
 func _tree() -> void:
 	for branch in BRANCHES.size():
-		var x := 20 + branch * 112
+		var x := 20 + branch * 89
 		var tint: Color = COLORS[branch]
-		draw_rect(Rect2(x + 2, 56, 22, 1), tint.darkened(0.45))
-		draw_rect(Rect2(x + 81, 56, 22, 1), tint.darkened(0.45))
-		_text(x + 52 - BRANCHES[branch].length() * 3, 60, BRANCHES[branch], tint)
+		draw_rect(Rect2(x + 2, 56, 13, 1), tint.darkened(0.45))
+		draw_rect(Rect2(x + 69, 56, 13, 1), tint.darkened(0.45))
+		_text(x + 42 - BRANCHES[branch].length() * 3, 60, BRANCHES[branch], tint)
 		for tier in range(3):
 			var i := branch * 3 + tier
 			var y := 67 + tier * 39
@@ -214,14 +220,14 @@ func _tree() -> void:
 				draw_rect(Rect2(x + 15, y - 9, 2, 9), tint if unlocked else EDGE)
 			var color: Color = tint if unlocked else Color("#768c9f")
 			var fill := PANEL.lerp(tint, 0.18 if known else 0.0) if unlocked else Color("#1c2d40")
-			_frame(Rect2(x, y, 104, 30), GOLD if focus else tint if known else EDGE, fill)
+			_frame(Rect2(x, y, 84, 30), GOLD if focus else tint if known else EDGE, fill)
 			if focus:
 				draw_rect(Rect2(x + 1, y + 1, 2, 28), GOLD)
-			_icon(i, x + 7, y + 6, color)
-			_text(x + 32, y + 13, NAMES[i], PALE if unlocked else MUTED)
-			_text(x + 32, y + 24, "LEARNED" if known else "1 PT" if unlocked else "LOCKED", color)
+			_icon(i, x + 4, y + 6, color)
+			_text(x + 23, y + 13, NAMES[i], PALE if unlocked else MUTED)
+			_text(x + 23, y + 24, "LEARNED" if known else "1 PT" if unlocked else "LOCKED", color)
 			if known:
-				draw_rect(Rect2(x + 93, y + 18, 6, 6), tint)
+				draw_rect(Rect2(x + 73, y + 18, 6, 6), tint)
 	var status := "LEARNED" if progress.skills[skill] else "ENTER TO LEARN" if progress.can_learn(skill) else "LEVEL UP FOR A POINT"
 	if skill % 3 != 0 and not progress.skills[skill - 1]:
 		status = "REQUIRES " + NAMES[skill - 1]

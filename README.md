@@ -28,23 +28,23 @@ One local slot alternates between `user://moonveil.sav` and `user://moonveil.bak
 
 ## Equipment and combat classes
 
-Choose one of seven classes before starting. **V** uses the signature move from level one. Press **L** to open [Class Arts](docs/mastery.png). Every class has two paths of three upgrades. You get one mastery point at level one and another each level through level six.
+Choose one of seven classes before starting. **V** uses the signature move from level one. Press **L** to open [Class Arts](docs/mastery.png). Every class has three paths of three upgrades. You get one mastery point at level one and another each level through level nine.
 
 | Class | Signature move | Mastery paths |
 | --- | --- | --- |
-| Light Duelist | Riposte counters a hit during a short parry window | Riposte / Fencing |
-| Medium Guard | Shield Rush charges through enemies with the Oak Shield | Vanguard / Buckler |
-| Heavy Guard | Bastion absorbs hits and reflects nearby damage | Citadel / Iron Will |
-| Heavy Slayer | Earthsplitter charges a greatsword slam | Quake / Fury |
-| Light Archer | Featherstep leaps backward and fires a fan of arrows | Skirmish / Marksman |
-| Medium Ranger | Powder Mine sets a proximity trap between repeater bursts | Demolition / Gunner |
-| Heavy Crossbowman | Siege Bolt pierces a line of enemies | Siege / Hunter |
+| Light Duelist | Riposte counters a hit during a short parry window | Riposte / Fencing / Ripple |
+| Medium Guard | Shield Rush charges through enemies with the Oak Shield | Vanguard / Buckler / Outrider |
+| Heavy Guard | Bastion absorbs hits and reflects nearby damage | Citadel / Iron Will / Rampart |
+| Heavy Slayer | Earthsplitter charges a greatsword slam | Quake / Fury / Warband |
+| Light Archer | Featherstep leaps backward and fires a fan of arrows | Skirmish / Marksman / Kite |
+| Medium Ranger | Powder Mine sets a proximity trap between repeater bursts | Demolition / Gunner / Ambush |
+| Heavy Crossbowman | Siege Bolt pierces a line of enemies | Siege / Hunter / Fortify |
 
 **Changing class** costs one Class Scroll. Buy one for 75 G from a merchant or find one in a final dungeon cache. Press **I**, use the scroll, choose a different class and confirm. Cancelling leaves the scroll in your bag. Gear alone cannot change your class.
 
 Each class retains its own level, XP, attributes, general skills, mastery and cooldowns. Unplayed classes start at level one. Items, money, quests and exploration are shared. Previous saves keep their progress in the class inferred from their equipped gear.
 
-Press **I**, then **Tab** to inspect [equipped items](docs/guard.png). The [bag](docs/archer.png) flags incompatible equipment. Changing class returns old weapons and shields to your bag and equips the strongest compatible items available, supplying basic equipment if needed. Armor and accessories stay equipped.
+Press **I**, then **Tab** to inspect [equipped items](docs/guard.png). The [bag](docs/archer.png) flags incompatible equipment. Changing class returns old weapons and shields to your bag and equips the strongest compatible items available, supplying basic equipment if needed. Class-specific armor returns to your bag when incompatible. Shared gear stays equipped.
 
 Hold **B** or **Ctrl** to block. Release to regenerate guard. Breaking guard delays recovery for two seconds. Aim by facing your target. Ranged weapons assist aim within 45 degrees and cannot fire through walls.
 
@@ -56,7 +56,7 @@ Talk to Daya in Moonveil Meadow with **E**, select **Quest**, then accept [Trail
 
 Each of the 81 villagers offers one job drawn from 18 quest designs. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
 
-Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and twelve skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
+Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and fifteen skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
 
 | Path | First skill | Second skill | Final skill |
 | --- | --- | --- | --- |
@@ -64,12 +64,27 @@ Your first level takes 60 XP. Each following level takes 40 more XP than the las
 | Wind | Slipstream grants a protected dash | Razor Wind damages enemies along the dash | Tailwind resets the dash on a kill |
 | Spirit | Siphon heals every third kill | Veil extends protection after damage | Phoenix prevents a fatal blow once per minute |
 | Alchemy | Remedy adds 1 HP to draughts | Infusion extends tonics to 45 seconds | Elixir makes tonics heal 3 HP |
+| Ward | Dispel removes nearby enemy shots | Shatter damages nearby enemies | Reclaim reduces class cooldown |
 
 A gold crown on the minimap marks a [mini-boss](docs/boss.png). Each newly generated surface sector has one. The Ember Knight drops Ember Fang, the Reef Titan drops Reef Shell and the Veil Queen drops Veil Crown. Ordinary monsters drop materials and draughts. Crafting and dungeon caches still supply gear.
 
 The last floor of each dungeon features a [two-phase boss](docs/lord.png). Sunbreaker drops the Solar Brand greatsword, Abyss Sentinel drops the Abyss Wall shield and Storm Oracle drops the Storm Bolt crossbow. Their attacks change at half health.
 
 Older saves retain inventory, encounters and previously earned progress. Revisit a floor to generate its new boss. Saves now include quest progress, rewards already claimed, XP, upgrades and skill cooldowns.
+
+## Finding upgrades
+
+Each class has a swift weapon, class armor and a heavy weapon. All 21 pieces can be crafted at the forge or collected as an extra drop on B3. Sunbreaker gives the swift weapon, Abyss Sentinel gives armor and Storm Oracle gives the heavy weapon. Select a discovered entrance in the [atlas](docs/atlas-reward.png) to check its boss and reward. At a smith, press **P** to pin a recipe. The bag shows missing quantities. Selling surplus is safe while the pin is active.
+
+Open **Q** then **B** for [Island Milestones](docs/milestones.png). Press **E** to claim a completed goal. Visiting four sectors earns a Class Scroll.
+
+Enemies scale with the active class through level 20. Normal attacks and enemy bolts gain one damage at level 10. Heavy boss strikes gain damage at levels 8 and 18. Health scales gradually, and changing classes preserves enemies' remaining health percentage.
+
+## Settings
+
+Open [Settings](docs/settings.png) from the title or pause menu. Adjust master, music and effect volume with A/D or click a volume bar. Controls are listed there. Tips appear once per journey and can be disabled. Choosing Ukrainian saves the preference. Text remains in English until localization ships. Settings are saved separately in `user://preferences.cfg`.
+
+See the [gameplay review](docs/gameplay-review.md) for design comparisons and outstanding playtest questions.
 
 ## Controls
 
@@ -80,6 +95,8 @@ Older saves retain inventory, encounters and previously earned progress. Revisit
 | Space or J | Attack or shoot |
 | B or Ctrl | Hold to block with a shield |
 | H | Quick heal |
+| G | Dispel nearby hostile bolts after learning Ward / Dispel |
+| P | Pin a recipe in the workshop or unpin it in the bag |
 | Q | Open or close the journal. Tab switches active and completed quests |
 | V | Use your class ability |
 | C / K / L | Open stats, skills or class arts. Use WASD and Enter to upgrade |
@@ -117,6 +134,10 @@ Monsters return and a fallen hero recovers in the current area. Dialogue, menus 
 Run from the project directory after Godot imports the assets.
 
 ```sh
+godot --headless --path . --script res://tests/expansion.gd
+godot --headless --path . --script res://tests/arsenal.gd
+godot --headless --path . --script res://tests/scaling.gd
+godot --headless --path . --script res://tests/talents.gd
 godot --headless --path . --script res://tests/class_journey.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/class_arts.gd
 godot --headless --path . --script res://tests/classes.gd
