@@ -5,6 +5,7 @@ signal damaged
 signal cast_requested(origin: Vector2, direction: Vector2)
 
 enum Species { SLIME, PROWLER, WISP, WARDEN, MOTH, BLOOM, CRAB, SHADE, EMBER_KNIGHT, REEF_TITAN, VEIL_QUEEN, SUNBREAKER, ABYSS_SENTINEL, STORM_ORACLE }
+const ON_SCREEN := preload("res://effects/on_screen.gd")
 const SPECIES_COUNT := 8
 const BASE_HP := [3, 4, 3, 7, 3, 5, 5, 4, 20, 24, 18, 46, 54, 40]
 const LEVEL_CAP := 36
@@ -288,7 +289,8 @@ func _physics_process(delta: float) -> void:
 	if ai_state == "charge" and get_slide_collision_count() > 0:
 		ai_state = "recover"
 		state_left = 1.3
-	queue_redraw()
+	if ON_SCREEN.near_view(self):
+		queue_redraw()
 
 func _boss_motion(distance: float, toward: Vector2) -> Vector2:
 	var enraged := health * 2 <= max_health
