@@ -8,6 +8,18 @@ static func path_distance(pos: Vector2, paths: Array) -> float:
 			best = minf(best, pos.distance_to(point))
 	return best
 
+# Regions that can hold water, including the ripple along lake shores.
+static func water_bounds(layout: Dictionary) -> Array[Rect2]:
+	var bounds: Array[Rect2] = []
+	for lake: Vector4 in layout.lakes:
+		# The ripple peaks at 1.15, so the shore ends within sqrt(1.15) radii.
+		var reach := Vector2(lake.z, lake.w) * 1.08
+		bounds.append(Rect2(Vector2(lake.x, lake.y) - reach, reach * 2.0))
+	for i in range(layout.river.size() - 1):
+		var segment := Rect2(layout.river[i], Vector2.ZERO).expand(layout.river[i + 1])
+		bounds.append(segment.grow(float(layout.width) + 1.0))
+	return bounds
+
 static func water_at(pos: Vector2, layout: Dictionary, margin: float = 0.0) -> bool:
 	# Roads cross water on bridges.
 	if path_distance(pos, layout.routes) < 23.0 + margin:
