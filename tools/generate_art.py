@@ -1,10 +1,9 @@
 """Generate the original pixel art for the Moonveil Meadow prototype."""
 import math
 import random
-import struct
-import zlib
 from pathlib import Path
 import json
+from pack_png import encode
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "art"
@@ -39,11 +38,7 @@ class Canvas:
             for left,right in zip(crossings[::2],crossings[1::2]):
                 self.rect(math.ceil(left),y,math.floor(right)-math.ceil(left)+1,1,c)
     def save(self, name):
-        def chunk(t, d):
-            return struct.pack(">I", len(d))+t+d+struct.pack(">I", zlib.crc32(t+d)&0xffffffff)
-        raw = b"".join(b"\0"+self.p[y*self.w*4:(y+1)*self.w*4] for y in range(self.h))
-        data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", self.w,self.h,8,6,0,0,0))
-        (OUT / (name+".png")).write_bytes(data+chunk(b"IDAT", zlib.compress(raw, 9))+chunk(b"IEND", b""))
+        (OUT / (name+".png")).write_bytes(encode(self.w, self.h, self.p))
 
 W,H = 960,640
 ground = Canvas(W,H)
@@ -108,7 +103,8 @@ for y in range(266,286,4):
             ground.rect(x,y,6,2,R.choice(["#738879","#91a08b","#657b6f"]))
 for x in [447,460,500,513]:
     ground.rect(x,276,2,2,"#a4c5a5")
-ground.save("meadow")
+# The prototype ground is no longer shipped. Drawing it still advances the shared
+# random sequence that shapes everything below.
 
 for variant in range(3):
     c=Canvas(52,68)

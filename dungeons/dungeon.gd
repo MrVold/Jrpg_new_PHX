@@ -45,6 +45,7 @@ var partitions: Array[Rect2] = []
 var prompt_state := 0
 var chest := Vector2(740, 260)
 var treasure_claimed := false
+var markers := Node2D.new()
 
 static func boss_species(id: int) -> int:
 	return FIRST_LORD + posmod(id + 1, BOSS_COUNT)
@@ -62,6 +63,8 @@ func enter(player, id: int = 0, claimed: bool = false, start_floor := 1, saved_a
 	_build_floor(start_floor, false, saved_area, saved_area.get("bonus_room", false))
 
 func _ready() -> void:
+	add_child(markers)
+	markers.draw.connect(_draw_markers)
 	hide()
 
 func treasure_id() -> int:
@@ -159,6 +162,7 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 	camera.reset_smoothing()
 	floor_changed.emit(level, FLOORS)
 	queue_redraw()
+	markers.queue_redraw()
 
 func _plate(point: Vector2, offset: float) -> void:
 	traps.append(point)
@@ -233,7 +237,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if not bonus_room:
 			main_claimed = true
 		treasure_found.emit(treasure_id())
-		queue_redraw()
+		markers.queue_redraw()
 		return
 	if hero.global_position.distance_to(to_global(up)) < 45:
 		get_viewport().set_input_as_handled()
@@ -356,25 +360,32 @@ func _draw() -> void:
 				var pin := Vector2(stair) + Vector2(22 * sign_x, 22 * sign_y)
 				draw_rect(Rect2(pin - Vector2(3, 3), Vector2(6, 6)), Color("#293346"))
 				draw_rect(Rect2(pin - Vector2(2, 2), Vector2(4, 4)), Color("#81e2d0"))
+
+# Doors, chests and prompts sit on their own canvas item, so walking up to one
+# does not rebuild the several thousand floor tiles below it.
+func _draw_markers() -> void:
+	if not is_instance_valid(hero):
+		return
+	var rune: Color = BRAZIER.FIRE[theme_id]
 	if not bonus_room:
 		var close: bool = hero.position.distance_to(secret_door) < 44
-		draw_rect(Rect2(secret_door - Vector2(16, 16), Vector2(32, 32)), Color("#242339"))
+		markers.draw_rect(Rect2(secret_door - Vector2(16, 16), Vector2(32, 32)), Color("#242339"))
 		for i in 3:
-			draw_rect(Rect2(secret_door + Vector2(-9 + i * 7, -6), Vector2(4, 12)), Color("#dbabff"))
+			markers.draw_rect(Rect2(secret_door + Vector2(-9 + i * 7, -6), Vector2(4, 12)), Color("#dbabff"))
 		if close:
 			var label := secret_door + Vector2(-49, 39 if secret_door.y < 320 else -23)
-			draw_rect(Rect2(label - Vector2(6, 11), Vector2(112, 16)), Color("#202b38"))
-			draw_string(FONT, label, "E HIDDEN PASSAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#efceff"))
+			markers.draw_rect(Rect2(label - Vector2(6, 11), Vector2(112, 16)), Color("#202b38"))
+			markers.draw_string(FONT, label, "E HIDDEN PASSAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#efceff"))
 	if level == FLOORS or bonus_room:
 		var base := chest - Vector2(17, 13)
-		draw_rect(Rect2(base, Vector2(34, 24)), Color("#25283a"))
-		draw_rect(Rect2(base + Vector2(2, 9), Vector2(30, 13)), Color("#805641"))
-		draw_rect(Rect2(base + Vector2(2, 3), Vector2(30, 8)), Color("#b68552") if not treasure_claimed else Color("#554b4a"))
+		markers.draw_rect(Rect2(base, Vector2(34, 24)), Color("#25283a"))
+		markers.draw_rect(Rect2(base + Vector2(2, 9), Vector2(30, 13)), Color("#805641"))
+		markers.draw_rect(Rect2(base + Vector2(2, 3), Vector2(30, 8)), Color("#b68552") if not treasure_claimed else Color("#554b4a"))
 		for x in [5, 25]:
-			draw_rect(Rect2(base + Vector2(x, 3), Vector2(3, 19)), Color("#e3b878"))
-		draw_rect(Rect2(base + Vector2(14, 9), Vector2(6, 6)), Color("#efcb78"))
+			markers.draw_rect(Rect2(base + Vector2(x, 3), Vector2(3, 19)), Color("#e3b878"))
+		markers.draw_rect(Rect2(base + Vector2(14, 9), Vector2(6, 6)), Color("#efcb78"))
 		if not treasure_claimed and hero.position.distance_to(chest) < 42:
-			draw_string(FONT, chest - Vector2(23, 23), "E LOOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, rune)
+			markers.draw_string(FONT, chest - Vector2(23, 23), "E LOOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, rune)
 	if active and is_instance_valid(hero):
 		for stair in [up, down]:
 			if hero.position.distance_to(stair) < 45:
@@ -383,8 +394,8 @@ func _draw() -> void:
 					label = "E EXIT"
 				if bonus_room:
 					label = "E RETURN"
-				draw_rect(Rect2(stair - Vector2(29, 42), Vector2(58, 15)), Color("#202b38"))
-				draw_string(FONT, stair - Vector2(23, 31), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#e6bc76"))
+				markers.draw_rect(Rect2(stair - Vector2(29, 42), Vector2(58, 15)), Color("#202b38"))
+				markers.draw_string(FONT, stair - Vector2(23, 31), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#e6bc76"))
 
 func _process(_delta: float) -> void:
 	if not active or not is_instance_valid(hero):
@@ -400,4 +411,4 @@ func _process(_delta: float) -> void:
 		next = 2
 	if next != prompt_state:
 		prompt_state = next
-		queue_redraw()
+		markers.queue_redraw()

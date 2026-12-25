@@ -44,10 +44,16 @@ var enemy_positions: Array[Vector2] = []
 var map_open := false
 var tip := ""
 var tip_left := 0.0
-var tips_paused := false
+var tips_paused := false:
+	set(value):
+		if tips_paused != value:
+			tips_paused = value
+			queue_redraw()
 var notice := ""
 var notice_left := 0.0
 var map_clip: Control
+var coastlines: Array[PackedVector2Array] = []
+const MINIMAP := Rect2(384, 24, 82, 54)
 var atlas
 
 func _ready() -> void:
@@ -69,6 +75,14 @@ func set_zone(title: String, coord: Vector2i, discovered: Dictionary, _layout: D
 	thumbnail = map_texture
 	flip_x = mirror_x
 	flip_y = mirror_y
+	coastlines.clear()
+	for side: Vector2i in CATALOG.DIRECTIONS:
+		if CATALOG.contains(coord + side):
+			continue
+		var line := PackedVector2Array()
+		for p: Vector2 in COAST.edge_polygon(side, 5, coord):
+			line.append(MINIMAP.position + p * (MINIMAP.size / CATALOG.SIZE))
+		coastlines.append(line)
 	queue_redraw()
 
 func set_points(points: Array, secret: Vector2, locals: Array) -> void:
@@ -133,10 +147,12 @@ func show_notice(message: String) -> void:
 func _process(delta: float) -> void:
 	if tip_left > 0 and not tips_paused:
 		tip_left = maxf(0, tip_left - delta)
-		queue_redraw()
+		if tip_left == 0:
+			queue_redraw()
 	if notice_left > 0:
 		notice_left = maxf(0, notice_left - delta)
-		queue_redraw()
+		if notice_left == 0:
+			queue_redraw()
 
 func _box(rect: Rect2) -> void:
 	draw_rect(rect, INK)
@@ -196,7 +212,7 @@ func _draw() -> void:
 func _draw_minimap() -> void:
 	_box(Rect2(377, 7, 96, 77))
 	_text(Vector2(384, 19), "SECTOR %d,%d" % [zone_coord.x, zone_coord.y], GOLD)
-	var area := Rect2(384, 24, 82, 54)
+	var area := MINIMAP
 	draw_rect(area.grow(1), INK)
 	if thumbnail:
 		draw_set_transform(area.position + Vector2(area.size.x if flip_x else 0, area.size.y if flip_y else 0),
@@ -204,13 +220,8 @@ func _draw_minimap() -> void:
 		draw_texture_rect(thumbnail, Rect2(Vector2.ZERO, area.size), false)
 		draw_set_transform(Vector2.ZERO)
 	var scale := area.size / CATALOG.SIZE
-	for side: Vector2i in CATALOG.DIRECTIONS:
-		if CATALOG.contains(zone_coord + side):
-			continue
-		var poly := PackedVector2Array()
-		for p: Vector2 in COAST.edge_polygon(side, 5, zone_coord):
-			poly.append(area.position + p * scale)
-		draw_colored_polygon(poly, Color("#307f90"))
+	for line in coastlines:
+		draw_colored_polygon(line, Color("#307f90"))
 	for pos: Vector2 in enemy_positions:
 		draw_rect(Rect2((area.position + pos * scale).round(), Vector2(2, 2)), Color("#ef95cf"))
 	for item: Dictionary in structures:
@@ -231,7 +242,7 @@ func _draw_minimap() -> void:
 func _draw_dungeon_minimap() -> void:
 	_box(Rect2(377, 7, 96, 77))
 	_text(Vector2(384, 19), "TRAIL MAP" if zone_coord in POI.MOUNTAINS else "DEPTH MAP", GOLD)
-	var area := Rect2(384, 24, 82, 54)
+	var area := MINIMAP
 	draw_rect(area, Color("#40515b"))
 	var scale := area.size / Vector2(960, 640)
 	draw_rect(Rect2(384, 47, 82, 6), Color("#69777c"))

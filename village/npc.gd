@@ -1,6 +1,7 @@
 extends Node2D
 
 const PERSON := preload("res://village/person_art.gd")
+const ON_SCREEN := preload("res://effects/on_screen.gd")
 const NAMES := {
 	"baker": [["Mi","Be","Te","Ha","No","Li","Su","Pe"], ["na","ni","la","ka","mi","ra","lee","va"]],
 	"scribe": [["Re","Jo","Fi","El","Wa","Ca","As","Ru"], ["rin","len","men","vin","ley","sen","dis","rie"]],
@@ -68,7 +69,8 @@ func _process(delta: float) -> void:
 	var next := int(_time * 8.0)
 	if next != frame:
 		frame = next
-		queue_redraw()
+		if ON_SCREEN.near_view(self):
+			queue_redraw()
 
 func _draw() -> void:
 	if role in ["merchant", "smith", "guide"]:

@@ -156,6 +156,9 @@ func _ready() -> void:
 		initial_state = {}
 	_check_tips()
 
+func _exit_tree() -> void:
+	CATALOG.release_terrain()
+
 func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 	if not CATALOG.contains(coord):
 		return
@@ -171,7 +174,8 @@ func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 	layout = sector.layout
 	visited[zone] = sector.name
 	rng.seed = CATALOG.seed_at(zone)
-	terrain.texture = sector.terrain
+	terrain.texture = CATALOG.terrain(zone)
+	CATALOG.warm_neighbors(zone)
 	terrain.flip_h = sector.flip_x
 	terrain.flip_v = sector.flip_y
 	$Coast.configure(zone)
@@ -515,10 +519,24 @@ func _build_water() -> void:
 	body.collision_mask = 0
 	zone_root.add_child(body)
 	const CELL := 16
-	for y in range(0, int(CATALOG.SIZE.y), CELL):
+	const HALF := Vector2(CELL, CELL) / 2.0
+	var columns := int(CATALOG.SIZE.x) / CELL
+	var rows := int(CATALOG.SIZE.y) / CELL
+	# Test only cells near a lake or river. Most of a sector is dry land.
+	var near := PackedByteArray()
+	near.resize(columns * rows)
+	for bounds: Rect2 in GEO.water_bounds(layout):
+		var from := Vector2i((bounds.position / CELL).floor()).maxi(0)
+		var to := Vector2i((bounds.end / CELL).ceil()).min(Vector2i(columns, rows))
+		for row in range(from.y, to.y):
+			for column in range(from.x, to.x):
+				near[row * columns + column] = 1
+	for row in rows:
+		var y := row * CELL
 		var start := -1
-		for x in range(0, int(CATALOG.SIZE.x) + CELL, CELL):
-			var wet := x < CATALOG.SIZE.x and GEO.water_at(Vector2(x + CELL / 2.0, y + CELL / 2.0), layout)
+		for column in columns + 1:
+			var x := column * CELL
+			var wet := column < columns and near[row * columns + column] == 1 and GEO.water_at(Vector2(x, y) + HALF, layout)
 			if wet and start < 0:
 				start = x
 			elif not wet and start >= 0:

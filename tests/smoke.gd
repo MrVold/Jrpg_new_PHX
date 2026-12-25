@@ -31,7 +31,7 @@ func _run() -> void:
 	for coord: Vector2i in found:
 		var data := CATALOG.sector(coord)
 		biomes[data.id] = true
-		check(data.terrain.get_size() == CATALOG.SIZE, "Full-size terrain")
+		check(CATALOG.terrain(coord).get_size() == CATALOG.SIZE, "Full-size terrain")
 		var points := POI.generate(coord, data.layout)
 		check(points.structures.size() >= 5, "Structures in sector %s" % coord)
 		if points.secret != Vector2.INF:
