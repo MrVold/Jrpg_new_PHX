@@ -4,6 +4,9 @@ signal exited
 signal floor_changed(level: int, total: int)
 signal enemy_spawned(enemy)
 signal treasure_found(id: int)
+const DANGER := preload("res://world/danger.gd")
+const TRAP := preload("res://dungeons/spike_plate.gd")
+const MOUNTAIN_NAMES := ["CLOUD PEAK", "FROST SPINE", "DAWN RIDGE", "WIND CREST"]
 const ENEMY := preload("res://enemies/enemy.tscn")
 const SPECIES_COUNT := preload("res://enemies/enemy.gd").SPECIES_COUNT
 const FIRST_LORD := preload("res://enemies/enemy.gd").FIRST_LORD
@@ -23,7 +26,13 @@ var title := "MOONWELL"
 var theme_id := 0
 var level := 1
 var hero
-var legacy_hp := false
+var mountain := false
+var zone_coord := Vector2i(4, 3)
+var bonus_room := false
+var claimed_ids: Dictionary = {}
+var secret_door := Vector2.ZERO
+var traps: Array[Vector2] = []
+var main_claimed := false
 var original_parent: Node
 var original_position: Vector2
 var entrance_id := 0
@@ -44,20 +53,29 @@ func enter(player, id: int = 0, claimed: bool = false, start_floor := 1, saved_a
 	hero = player
 	entrance_id = id
 	theme_id = posmod(id, NAMES.size())
-	title = NAMES[theme_id]
-	treasure_claimed = claimed
+	main_claimed = claimed
 	original_parent = hero.get_parent()
 	original_position = hero.global_position
 	active = true
 	show()
 	hero.reparent(self)
-	_build_floor(start_floor, false, saved_area)
+	_build_floor(start_floor, false, saved_area, saved_area.get("bonus_room", false))
 
 func _ready() -> void:
 	hide()
 
-func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary = {}) -> void:
+func treasure_id() -> int:
+	return 1000 + entrance_id * 10 + level if bonus_room else entrance_id
+
+func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary = {}, hidden := false) -> void:
+	var returning := bonus_room and not hidden
+	bonus_room = hidden
 	level = number
+	title = MOUNTAIN_NAMES[entrance_id % MOUNTAIN_NAMES.size()] if mountain else NAMES[theme_id]
+	if bonus_room:
+		title = "HIDDEN VAULT"
+	treasure_claimed = claimed_ids.has(treasure_id()) or (main_claimed and not bonus_room)
+	secret_door = Vector2(480, 55 if (entrance_id + level) % 2 else 585)
 	if is_instance_valid(contents):
 		_suspend_contents()
 		contents.queue_free()
@@ -76,8 +94,86 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 			brazier.tint = BRAZIER.FIRE[theme_id]
 			brazier.time = float(point.x * side + 1000) * 0.02
 			contents.add_child(brazier)
-	# Staggered doorways connect three chambers on each floor.
 	partitions.clear()
+	pillars.clear()
+	traps.clear()
+	if bonus_room:
+		# Two paths skirt the central block and meet in a trapped corridor.
+		_add_partition(Rect2(286, 177, 52, 286))
+		_add_partition(Rect2(621, 10, 25, 238))
+		_add_partition(Rect2(621, 392, 25, 238))
+		_plate(Vector2(312, 120), 0.0)
+		_plate(Vector2(312, 520), 1.4)
+		_plate(Vector2(620, 320), 0.4)
+		_plate(Vector2(696, 320), 1.6)
+	elif mountain:
+		# Paths wind around alternating ridges. Keep the middle wall clear
+		# at north and south so the secret is reachable on all three climbs.
+		for i in 2:
+			var ridge_top := (i + entrance_id + level) % 2 == 0
+			_add_partition(Rect2(304 + i * 320, 10 if ridge_top else 202, 44, 428))
+			_plate(Vector2(326 + i * 320, 510 if ridge_top else 130), i * 1.2)
+		for point in [Vector2(427, 158), Vector2(533, 480), Vector2(701, 432)]:
+			pillars.append(point)
+			_wall(Rect2(point - Vector2(15, 15), Vector2(30, 30)))
+	else:
+		_chambers(rng, number)
+		_plate(Vector2(480, 160 if secret_door.y < 320 else 480), 0.0)
+	var spawn_x := [220, 280, 450, 510, 555, 760, 815]
+	var inhabitants: Array = saved_area.get("mobs", [])
+	var count := 2 + number if bonus_room else 4 + number
+	var vault_spawns := [Vector2(410, 140), Vector2(410, 502), Vector2(530, 319), Vector2(767, 392), Vector2(760, 160)]
+	for i in range(count if saved_area.is_empty() else inhabitants.size()):
+		var mob = ENEMY.instantiate()
+		if saved_area.is_empty():
+			mob.species = (i + number + entrance_id) % SPECIES_COUNT
+			if not bonus_room and number == FLOORS and i == spawn_x.size() - 1:
+				mob.species = boss_species(entrance_id)
+			mob.position = Vector2(spawn_x[i], 285 if i % 2 == 0 else 355)
+			if bonus_room:
+				mob.position = vault_spawns[i]
+				mob.species = (i + level + entrance_id + 4) % SPECIES_COUNT
+		else:
+			mob.species = inhabitants[i][0]
+			mob.position = inhabitants[i][1]
+		contents.add_child(mob)
+		var rank := DANGER.level_for(zone_coord, mob.species, i, number, mountain, bonus_room)
+		if not saved_area.is_empty() and inhabitants[i].size() >= 4:
+			rank = inhabitants[i][3]
+		mob.scale_to(rank)
+		if not saved_area.is_empty():
+			mob.health = mini(mob.max_health, inhabitants[i][2])
+		enemy_spawned.emit(mob)
+		mob.cast_requested.connect(_cast.bind(mob))
+	hero.attack_left = 0.0
+	hero.velocity = Vector2.ZERO
+	hero.position = down - Vector2(35, 0) if from_below else up + Vector2(35, 0)
+	if returning:
+		hero.position = secret_door + Vector2(0, 52 if secret_door.y < 320 else -52)
+	hero.invulnerable_left = 2.0
+	var camera = hero.get_node("Camera2D")
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = 960
+	camera.limit_bottom = 640
+	camera.reset_smoothing()
+	floor_changed.emit(level, FLOORS)
+	queue_redraw()
+
+func _plate(point: Vector2, offset: float) -> void:
+	traps.append(point)
+	var plate = TRAP.new()
+	plate.hero = hero
+	plate.position = point
+	plate.phase = offset
+	contents.add_child(plate)
+
+func _add_partition(r: Rect2) -> void:
+	partitions.append(r)
+	_wall(r)
+
+func _chambers(rng: RandomNumberGenerator, number: int) -> void:
+	# Staggered doorways connect three chambers on each floor.
 	var openings: Array = [[220, 410], [405, 225], [250, 385]][number - 1]
 	for i in range(2):
 		var x := (340.0 if i == 0 else 610.0) + rng.randi_range(-16, 16)
@@ -87,7 +183,6 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 		for r: Rect2 in [Rect2(x, 10, 22, gap - 58), Rect2(x, gap + 52, 22, 578 - gap)]:
 			partitions.append(r)
 			_wall(r)
-	pillars.clear()
 	for x in range(220, 780, 110):
 		for side in [-1, 1]:
 			var y: int = 320 + int(side) * rng.randi_range(95, 205)
@@ -100,39 +195,6 @@ func _build_floor(number: int, from_below: bool = false, saved_area: Dictionary 
 				continue
 			pillars.append(p)
 			_wall(Rect2(p - Vector2(15, 15), Vector2(30, 30)))
-	var spawn_x := [220, 280, 450, 510, 555, 760, 815]
-	var inhabitants: Array = saved_area.get("mobs", [])
-	for i in range(4 + number if saved_area.is_empty() else inhabitants.size()):
-		var mob = ENEMY.instantiate()
-		if saved_area.is_empty():
-			mob.species = (i + number + entrance_id) % SPECIES_COUNT
-			if number == FLOORS and i == spawn_x.size() - 1:
-				mob.species = boss_species(entrance_id)
-			mob.position = Vector2(spawn_x[i], 285 if i % 2 == 0 else 355)
-		else:
-			mob.species = inhabitants[i][0]
-			mob.position = inhabitants[i][1]
-		contents.add_child(mob)
-		if not legacy_hp:
-			mob.scale_to(hero.progression.level)
-		if not saved_area.is_empty():
-			mob.health = mini(mob.max_health, inhabitants[i][2])
-		if legacy_hp:
-			mob.scale_to(hero.progression.level)
-		enemy_spawned.emit(mob)
-		mob.cast_requested.connect(_cast.bind(mob))
-	hero.attack_left = 0.0
-	hero.velocity = Vector2.ZERO
-	hero.position = down - Vector2(35, 0) if from_below else up + Vector2(35, 0)
-	hero.invulnerable_left = 2.0
-	var camera = hero.get_node("Camera2D")
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = 960
-	camera.limit_bottom = 640
-	camera.reset_smoothing()
-	floor_changed.emit(level, FLOORS)
-	queue_redraw()
 
 func _cast(origin: Vector2, direction: Vector2, caster) -> void:
 	var bolt = BOLT.instantiate()
@@ -155,12 +217,22 @@ func _wall(r: Rect2) -> void:
 	body.add_child(col)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not active or not event is InputEventKey or not event.pressed or event.echo or event.physical_keycode != KEY_E:
+	if not active or not hero.is_physics_processing() or not event is InputEventKey or not event.pressed or event.echo or event.physical_keycode != KEY_E:
 		return
-	if level == FLOORS and not treasure_claimed and hero.position.distance_to(chest) < 42:
+	if not bonus_room and hero.position.distance_to(secret_door) < 44:
+		get_viewport().set_input_as_handled()
+		_build_floor(level, false, {}, true)
+		return
+	if bonus_room and (hero.position.distance_to(up) < 45 or hero.position.distance_to(down) < 45):
+		get_viewport().set_input_as_handled()
+		_build_floor(level)
+		return
+	if (level == FLOORS or bonus_room) and not treasure_claimed and hero.position.distance_to(chest) < 42:
 		get_viewport().set_input_as_handled()
 		treasure_claimed = true
-		treasure_found.emit(entrance_id)
+		if not bonus_room:
+			main_claimed = true
+		treasure_found.emit(treasure_id())
 		queue_redraw()
 		return
 	if hero.global_position.distance_to(to_global(up)) < 45:
@@ -201,7 +273,7 @@ func _suspend_contents() -> void:
 				node.remove_from_group(group)
 
 func _draw() -> void:
-	var palette: Array = PALETTES[(level - 1 + entrance_id) % 3]
+	var palette: Array = PALETTES[(level - 1 + entrance_id + int(bonus_room)) % 3]
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Color("#27333f"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7919 + level * 197 + entrance_id * 31
@@ -277,14 +349,23 @@ func _draw() -> void:
 		draw_rect(Rect2(stair - Vector2(24, 25), Vector2(48, 50)), palette[2])
 		draw_rect(Rect2(stair - Vector2(19, 21), Vector2(38, 42)), Color("#182432"))
 		for j in range(6):
-			var index: int = j if stair == down else 5 - j
+			var index: int = j if (stair == down) != mountain else 5 - j
 			draw_rect(Rect2(stair.x - 16, stair.y - 18 + j * 6, 32, 4), Color("#d6bf8c").darkened((5 - index) * 0.13))
 		for sign_x in [-1, 1]:
 			for sign_y in [-1, 1]:
 				var pin := Vector2(stair) + Vector2(22 * sign_x, 22 * sign_y)
 				draw_rect(Rect2(pin - Vector2(3, 3), Vector2(6, 6)), Color("#293346"))
 				draw_rect(Rect2(pin - Vector2(2, 2), Vector2(4, 4)), Color("#81e2d0"))
-	if level == FLOORS:
+	if not bonus_room:
+		var close: bool = hero.position.distance_to(secret_door) < 44
+		draw_rect(Rect2(secret_door - Vector2(16, 16), Vector2(32, 32)), Color("#242339"))
+		for i in 3:
+			draw_rect(Rect2(secret_door + Vector2(-9 + i * 7, -6), Vector2(4, 12)), Color("#dbabff"))
+		if close:
+			var label := secret_door + Vector2(-49, 39 if secret_door.y < 320 else -23)
+			draw_rect(Rect2(label - Vector2(6, 11), Vector2(112, 16)), Color("#202b38"))
+			draw_string(FONT, label, "E HIDDEN PASSAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#efceff"))
+	if level == FLOORS or bonus_room:
 		var base := chest - Vector2(17, 13)
 		draw_rect(Rect2(base, Vector2(34, 24)), Color("#25283a"))
 		draw_rect(Rect2(base + Vector2(2, 9), Vector2(30, 13)), Color("#805641"))
@@ -297,16 +378,26 @@ func _draw() -> void:
 	if active and is_instance_valid(hero):
 		for stair in [up, down]:
 			if hero.position.distance_to(stair) < 45:
-				var label := "E UP" if stair == up else "E DOWN"
+				var label := "E UP" if (stair == up) != mountain else "E DOWN"
 				if (stair == up and level == 1) or (stair == down and level == FLOORS):
 					label = "E EXIT"
+				if bonus_room:
+					label = "E RETURN"
 				draw_rect(Rect2(stair - Vector2(29, 42), Vector2(58, 15)), Color("#202b38"))
 				draw_string(FONT, stair - Vector2(23, 31), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#e6bc76"))
 
 func _process(_delta: float) -> void:
 	if not active or not is_instance_valid(hero):
 		return
-	var next := 3 if level == FLOORS and not treasure_claimed and hero.position.distance_to(chest) < 42 else 1 if hero.position.distance_to(up) < 45 else 2 if hero.position.distance_to(down) < 45 else 0
+	var next := 0
+	if not bonus_room and hero.position.distance_to(secret_door) < 44:
+		next = 4
+	elif (level == FLOORS or bonus_room) and not treasure_claimed and hero.position.distance_to(chest) < 42:
+		next = 3
+	elif hero.position.distance_to(up) < 45:
+		next = 1
+	elif hero.position.distance_to(down) < 45:
+		next = 2
 	if next != prompt_state:
 		prompt_state = next
 		queue_redraw()

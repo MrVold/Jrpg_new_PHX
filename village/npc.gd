@@ -2,6 +2,9 @@ extends Node2D
 
 const PERSON := preload("res://village/person_art.gd")
 const NAMES := {
+	"baker": [["Mi","Be","Te","Ha","No","Li","Su","Pe"], ["na","ni","la","ka","mi","ra","lee","va"]],
+	"scribe": [["Re","Jo","Fi","El","Wa","Ca","As","Ru"], ["rin","len","men","vin","ley","sen","dis","rie"]],
+	"fisher": [["Ta","Sh","Or","Yi","Vi","Ku","Sa","Ke"], ["ko","an","no","ar","wa","ren","il","ai"]],
 	"merchant": [["P","Kh","V","H","Z","R","N","T"], ["ina","ona","iri","uka","uri","eya","ima","isa"]],
 	"smith": [["Br","Gr","Kr","Tr","Dr","Pr","Fr","Ar"], ["am","en","ic","or","in","an","un","os"]],
 	"guide": [["L","Th","B","S","Y","M","F","D"], ["inn","ora","ilo","aya","avi","umi","eri","ela"]]
@@ -18,6 +21,7 @@ const SILVER := Color("#a5c1bb")
 const MINT := Color("#74d5bc")
 const WHITE_SMITH := Color("#d3e2d6")
 
+var delivery := ""
 var role := "guide"
 var display_name := "Pip"
 var sector_name := ""
@@ -52,7 +56,7 @@ func _ready() -> void:
 	wall.collision_layer = 2
 	wall.collision_mask = 0
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(48, 14)
+	shape.size = Vector2(20 if role in ["baker", "scribe", "fisher"] else 48, 14)
 	var footprint := CollisionShape2D.new()
 	footprint.position = Vector2(0, -12)
 	footprint.shape = shape
@@ -67,8 +71,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	_r(-26,-10,52,13,Color("#1a293a69"))
-	_r(-22,3,44,3,Color("#1a293a56"))
+	if role in ["merchant", "smith", "guide"]:
+		_r(-26,-10,52,13,Color("#1a293a69"))
+		_r(-22,3,44,3,Color("#1a293a56"))
 	match role:
 		"merchant": _market()
 		"smith": _forge()
@@ -79,7 +84,7 @@ func _draw() -> void:
 		_draw_mark()
 
 func _draw_mark() -> void:
-	var y := (-49 if role == "smith" else -61) + (1 if frame % 14 < 6 else 0)
+	var y := (-49 if role == "smith" else -41 if role in ["baker", "scribe"] else -61) + (1 if frame % 14 < 6 else 0)
 	var tint := MINT if quest_mark == "?" else SILVER if quest_mark == "." else Color("#ffda79")
 	_r(-7,y+2,14,10,INK)
 	_r(-5,y,10,14,INK)

@@ -7,6 +7,9 @@ const GOLD := Color("#e8ab57")
 const LIGHT := Color("#fff0b0")
 const WHITE := Color("#e1eed9")
 const HUES := {
+	"baker": [Color("#8d5435"), Color("#e39c51"), Color("#ffe4ac")],
+	"scribe": [Color("#544679"), Color("#8b77c6"), Color("#e3c9f3")],
+	"fisher": [Color("#2b5462"), Color("#4c93ac"), Color("#a0e3de")],
 	"merchant": [Color("#8e3c56"), Color("#d95f69"), Color("#ffa886")],
 	"smith": [Color("#36405d"), Color("#637993"), Color("#afcfd1")],
 	"guide": [Color("#22565b"), Color("#408d7d"), Color("#8dddac")]

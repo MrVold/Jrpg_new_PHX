@@ -228,6 +228,11 @@ func _details(id: int) -> void:
 		".":
 			if not task.has("item"):
 				hint = "In progress. Keep hunting."
+	if state in ["!", "."]:
+		if task.has("visit"):
+			hint = "Speak to the guide after accepting."
+		elif task.has("lost"):
+			hint = "Walk to the well to pick it up."
 	_text(205, 177, hint, MINT if ready else MUTED)
 	_rect(205, 186, 246, 1, EDGE)
 	_text(205, 199, "Rewards", MUTED)

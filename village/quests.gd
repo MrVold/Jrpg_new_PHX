@@ -9,6 +9,12 @@ const NPC := preload("res://village/npc.gd")
 const ITEMS := preload("res://loot/loot_catalog.gd")
 const ROLES := ["guide", "merchant", "smith"]
 const DONE := -1
+const SITES := preload("res://world/points_of_interest.gd")
+# Preserve the original three-role save keys and reserve a new range.
+const LOCAL := 192
+const ERRANDS := ["baker", "scribe"]
+const LOST := ["baking tin", "brass key", "recipe book", "silver spoon"]
+var _wells := {}
 
 # Each villager gets one job. Keep the order stable across saves.
 const JOBS := {
@@ -60,17 +66,42 @@ const JOBS := {
 var records := {}
 
 static func key_for(npc) -> int:
+	if npc.role in ERRANDS:
+		return LOCAL + npc.location_id * ERRANDS.size() + ERRANDS.find(npc.role)
+	if npc.role not in ROLES:
+		return -1
 	return npc.location_id * ROLES.size() + ROLES.find(npc.role)
 
+static func _loc(id: int) -> int:
+	return (id - LOCAL) / ERRANDS.size() if id >= LOCAL else id / ROLES.size()
+
 static func _coord(id: int) -> Vector2i:
-	var loc := id / ROLES.size()
+	var loc := _loc(id)
 	return Vector2i(loc % ISLAND.DIMENSIONS.x, loc / ISLAND.DIMENSIONS.x)
 
 static func job(id: int) -> Dictionary:
+	if id >= LOCAL:
+		var loc := _loc(id)
+		if (id - LOCAL) % 2 == 0:
+			var lost: String = LOST[loc % LOST.size()]
+			return {"title":"Before Sunrise", "story":"I lost my %s fetching water. Walk up to the well between our two cottages and look for it." % lost,
+				"lost":lost, "goal":"Find the " + lost, "need":1, "xp":20, "gold":10, "reward":"healing_draught"}
+		var coord := _coord(id)
+		for i in 4:
+			var next: Vector2i = coord + ISLAND.DIRECTIONS[(loc + i) % 4]
+			if ISLAND.contains(next):
+				var dest := ISLAND.location_id(next)
+				var name := NPC.name_for("guide", dest)
+				var direction: String = ["west", "east", "north", "south"][(loc + i) % 4]
+				var place: String = ISLAND.SECTORS[next.y][next.x][1]
+				return {"title":"By Hand", "story":"Take this letter %s to %s in %s. Look for the guide by the trail post." % [direction, name, place],
+					"visit":dest, "goal":"Speak with " + name, "need":1, "xp":65, "gold":34, "reward":"haste_tonic"}
 	var pool: Array = JOBS[ROLES[id % ROLES.size()]]
 	return pool[posmod(id / ROLES.size() - ISLAND.location_id(ISLAND.START), pool.size())]
 
 static func giver(id: int) -> String:
+	if id >= LOCAL:
+		return NPC.name_for(ERRANDS[(id - LOCAL) % ERRANDS.size()], _loc(id))
 	return NPC.name_for(ROLES[id % ROLES.size()], id / ROLES.size())
 
 static func location(id: int) -> String:
@@ -91,6 +122,8 @@ func progress(id: int, inventory) -> int:
 	return records.get(id, 0)
 
 func status(id: int, inventory) -> String:
+	if id < 0:
+		return ""
 	if not records.has(id):
 		return "!"
 	if records[id] == DONE:
@@ -102,17 +135,41 @@ func mark(npc, inventory) -> String:
 
 func accept(npc) -> bool:
 	var id := key_for(npc)
-	if records.has(id):
+	if id < 0 or records.has(id):
 		return false
 	records[id] = 0
 	changed.emit()
 	accepted.emit(job(id).title)
 	return true
 
+func visit(npc) -> void:
+	if npc.role != "guide":
+		return
+	var delivered := false
+	for id: int in records:
+		if id >= LOCAL and records[id] == 0 and job(id).get("visit") == npc.location_id:
+			records[id] = 1
+			delivered = true
+	if delivered:
+		npc.delivery = "A letter for me? Tell the scribe it arrived safely. Thank you for carrying it all this way."
+		changed.emit()
+
+func search(zone: Vector2i, position: Vector2) -> String:
+	var id := LOCAL + ISLAND.location_id(zone) * ERRANDS.size()
+	if records.get(id) != 0:
+		return ""
+	if not _wells.has(zone):
+		_wells[zone] = SITES.generate(zone, ISLAND.sector(zone).layout).well
+	if position.distance_to(_wells[zone]) > 47:
+		return ""
+	records[id] = 1
+	changed.emit()
+	return "FOUND %s / RETURN TO %s" % [job(id).lost.to_upper(), giver(id).to_upper()]
+
 func record_kill(species: int, depth: int) -> void:
 	var updated := false
 	for id: int in records:
-		if records[id] == DONE:
+		if id >= LOCAL or records[id] == DONE:
 			continue
 		var task := job(id)
 		if task.has("item") or records[id] >= task.need:
@@ -153,10 +210,10 @@ static func valid(data) -> bool:
 	if not data is Dictionary:
 		return false
 	for id in data:
-		if not id is int or id < 0 or id >= ISLAND.DIMENSIONS.x * ISLAND.DIMENSIONS.y * ROLES.size():
+		if not id is int or id < 0 or id >= LOCAL + ISLAND.DIMENSIONS.x * ISLAND.DIMENSIONS.y * ERRANDS.size():
 			return false
 		var coord := _coord(id)
-		if not ISLAND.contains(coord) or (ROLES[id % ROLES.size()] != "guide" and coord not in ISLAND.MARKETS):
+		if not ISLAND.contains(coord) or ((id >= LOCAL or ROLES[id % ROLES.size()] != "guide") and coord not in ISLAND.MARKETS):
 			return false
 		var task := job(id)
 		if not data[id] is int or data[id] < DONE or data[id] > (0 if task.has("item") else task.need):

@@ -5,13 +5,13 @@ const PROGRESS := preload("res://saves/progress.gd")
 const CLASSES := preload("res://player/classes.gd")
 const LEVELS := preload("res://player/progression.gd")
 var start_class := 0
-var scaled_level := 1
+const DANGER := preload("res://world/danger.gd")
+var actions := preload("res://world/action_bar.gd").new()
 var seen_tips := {}
 var milestones := []
 var tips_enabled := true
 var tip_queue := {}
 var effects_volume := 0.8
-var restoring_legacy := false
 var class_history := {}
 var picker = preload("res://menus/class_picker.gd").new()
 var initial_state: Dictionary = {}
@@ -139,6 +139,8 @@ func _ready() -> void:
 		panel.closed.connect(_close_panel.bind(panel))
 	player.progression.changed.connect(_on_progression_changed)
 	hud.hero = player
+	actions.hero = player
+	$HUD.add_child(actions)
 	depth_map = DEPTH_MAP.new()
 	$HUD.add_child(depth_map)
 	depth_map.hide()
@@ -150,10 +152,8 @@ func _ready() -> void:
 		inventory.add_item("healing_draught", 2)
 		_load_zone(CATALOG.START)
 	else:
-		restoring_legacy = initial_state.version < 5
 		PROGRESS.restore(self, initial_state)
 		initial_state = {}
-	restoring_legacy = false
 	_check_tips()
 
 func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
@@ -198,7 +198,7 @@ func _load_zone(coord: Vector2i, saved_area: Dictionary = {}) -> void:
 				_spawn_enemy(pos, _boss_species() if boss else i % SPECIES_COUNT)
 	else:
 		for mob in saved_area.mobs:
-			_spawn_enemy(mob[1], mob[0], mob[2])
+			_spawn_enemy(mob[1], mob[0], mob[2], mob[3])
 		for drop in saved_area.drops:
 			_create_drop(zone_root, drop[1], drop[0], drop[2])
 	hud.set_zone(sector.name, zone, visited, layout, sector.thumbnail, sector.flip_x, sector.flip_y)
@@ -264,6 +264,7 @@ func _build_points_of_interest() -> void:
 	entrance = null
 	if poi_data.secret != Vector2.INF:
 		entrance = ENTRANCE.new()
+		entrance.mountain = zone in POI.MOUNTAINS
 		entrance.entrance_id = CATALOG.location_id(zone)
 		entrance.position = poi_data.secret
 		zone_root.add_child(entrance)
@@ -292,12 +293,12 @@ func _update_secret(pos: Vector2) -> void:
 		if distance < 92 and not discoveries.has(zone):
 			discoveries[zone] = entrance.position
 			entrance.reveal()
-			hud.show_notice("HIDDEN STAIR DISCOVERED")
-			_tip("atlas", "M MAP / SELECT A DISCOVERED STAIR TO SEE ITS B3 REWARD")
+			hud.show_notice("HIDDEN ASCENT DISCOVERED" if entrance.mountain else "HIDDEN STAIR DISCOVERED")
+			_tip("atlas", "M MAP / SELECT A DISCOVERED STAIR TO SEE ITS BOSS REWARD")
 			_update_hud_pois()
 			checkpoint_requested.emit()
 		if entrance.can_enter(player.global_position):
-			next_prompt = "E ENTER HIDDEN DUNGEON"
+			next_prompt = "E CLIMB MOUNTAIN" if entrance.mountain else "E ENTER HIDDEN DUNGEON"
 	if next_prompt.is_empty():
 		var person = _nearest_npc()
 		if person:
@@ -323,6 +324,8 @@ func _local_hint() -> String:
 		var offset: Vector2 = entrance.position - poi_data.square
 		var compass := ["EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST", "NORTH", "NORTHEAST"]
 		var side: String = compass[posmod(roundi(offset.angle() * 4.0 / PI), 8)]
+		if entrance.mountain:
+			return "A SECRET TRAIL CLIMBS THE RIDGE %s OF HERE. LOOK FOR STONE STEPS." % side
 		if discoveries.has(zone):
 			return "YOUR MAP SHOWS THE STAIRS %s OF HERE IN PURPLE." % side
 		return "LOOK FOR GLOWING STONES %s OF HERE. I MARKED THE AREA ON YOUR MINIMAP." % side
@@ -335,6 +338,7 @@ func _local_hint() -> String:
 func _talk(npc) -> void:
 	in_dialogue = true
 	_set_simulation_paused(true)
+	quests.visit(npc)
 	dialogue.open(npc, _local_hint())
 
 func _end_dialogue() -> void:
@@ -428,14 +432,9 @@ func _check_tips() -> void:
 	if visited.size() >= 4:
 		_tip("board", "Q THEN B / CLAIM ISLAND MILESTONES FOR EXPLORATION")
 	if dungeon_active:
-		_tip("depth", "M FLOOR MAP    WEST STAIRS UP    EAST STAIRS DOWN")
+		_tip("depth", "M FLOOR MAP    WEST TO RETURN    EAST TO ADVANCE")
 
 func _on_progression_changed() -> void:
-	if scaled_level != player.progression.level:
-		scaled_level = player.progression.level
-		for enemy in get_tree().get_nodes_in_group("enemies") + suspended_groups.get("enemies", []):
-			if is_instance_valid(enemy):
-				enemy.scale_to(scaled_level)
 	_check_tips()
 	hud.queue_redraw()
 	checkpoint_requested.emit()
@@ -564,17 +563,14 @@ func _is_open_spawn(pos: Vector2) -> bool:
 			return false
 	return true
 
-func _spawn_enemy(pos: Vector2, species: int, hp: int = -1) -> void:
+func _spawn_enemy(pos: Vector2, species: int, hp: int = -1, saved_level := 0) -> void:
 	var enemy = ENEMY.instantiate()
 	enemy.species = species
 	enemy.position = pos
 	zone_root.add_child(enemy)
-	if not restoring_legacy:
-		enemy.scale_to(player.progression.level)
+	enemy.scale_to(saved_level if saved_level > 0 else DANGER.level_for(zone, species, remaining))
 	if hp > 0:
 		enemy.health = mini(hp, enemy.max_health)
-	if restoring_legacy:
-		enemy.scale_to(player.progression.level)
 	enemy.defeated.connect(_on_enemy_defeated.bind(enemy))
 	enemy.damaged.connect(_on_enemy_hit.bind(enemy))
 	enemy.cast_requested.connect(_on_cast_requested.bind(enemy))
@@ -595,6 +591,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var p: Vector2 = player.position
 	_update_secret(p)
+	var found: String = quests.search(zone, p)
+	if not found.is_empty():
+		hud.show_notice(found.to_upper())
 	var mid := CATALOG.SIZE / 2.0
 	var direction := Vector2i.ZERO
 	if p.x < 16 and absf(p.y - mid.y) < 60: direction = Vector2i.LEFT
@@ -724,6 +723,7 @@ func _set_inventory_open(open: bool, mode: String = "bag") -> void:
 	_set_simulation_paused(open)
 
 func _set_simulation_paused(paused: bool) -> void:
+	actions.visible = not paused
 	player.set_physics_process(not paused)
 	for group in ["enemies", "bolts", "drops"]:
 		for node in get_tree().get_nodes_in_group(group):
@@ -749,11 +749,12 @@ func _enter_dungeon(id: int, level: int = 1, saved_area: Dictionary = {}) -> voi
 		suspended_groups[group] = members
 		for node in members:
 			node.remove_from_group(group)
-	dungeon.legacy_hp = restoring_legacy
+	dungeon.zone_coord = zone
+	dungeon.mountain = zone in POI.MOUNTAINS
+	dungeon.claimed_ids = claimed_treasures
 	dungeon.enter(player, id, claimed_treasures.has(id), level, saved_area)
 	for drop in saved_area.get("drops", []):
 		_create_drop(dungeon.contents, drop[1], drop[0], drop[2])
-	dungeon.legacy_hp = false
 	_check_tips()
 	actors.hide()
 	actors.process_mode = Node.PROCESS_MODE_DISABLED
@@ -795,7 +796,7 @@ func _on_dungeon_floor_changed(level: int, total: int) -> void:
 	player.projectile_root = dungeon.contents
 	hud.set_dungeon_mode(true, level, total)
 	hud.dungeon_name = dungeon.title
-	hud.show_notice("%s / B%d" % [dungeon.title, level])
+	hud.show_notice("%s / %s%d" % [dungeon.title, "F" if dungeon.mountain else "B", level])
 	_update_minimap()
 	checkpoint_requested.emit()
 
@@ -828,11 +829,33 @@ func _on_dungeon_treasure(id: int) -> void:
 	if claimed_treasures.has(id):
 		return
 	claimed_treasures[id] = true
-	inventory.add_item("class_scroll")
-	inventory.add_item("moon_blade")
-	inventory.add_item("greater_draught")
-	inventory.add_item("deep_sigil")
-	hud.show_notice("DEPTH CACHE / CLASS SCROLL")
+	# Local rolls keep a specific chest stable across reloads.
+	var random := RandomNumberGenerator.new()
+	random.seed = CATALOG.seed_at(zone) + id * 731 + 17
+	var vault := id >= 1000
+	var highland := zone in POI.MOUNTAINS
+	var supplies := ["tide_pearl", "echo_fragment", "wisp_essence", "thorn_pollen", "moth_dust", "warden_core"]
+	var extra: String = supplies[random.randi_range(0, supplies.size() - 1)]
+	var quantity := random.randi_range(1, 3)
+	inventory.add_item(extra, quantity)
+	var tonic: String = ["might_tonic", "haste_tonic", "greater_draught"][random.randi_range(0, 2)]
+	inventory.add_item(tonic)
+	if not vault:
+		inventory.add_item("class_scroll")
+		inventory.add_item("deep_sigil")
+	if vault or highland:
+		var prize := LOOT.class_reward(inventory.class_id, 11 + posmod(id, 3))
+		if highland or random.randf() < 0.35:
+			inventory.add_item(prize)
+			extra = prize
+		else:
+			extra = "astral_relic"
+			inventory.add_item(extra)
+	else:
+		var gear: String = ["moon_blade", "wind_pin", "tide_plate", "dusk_band", "tower_shield"][random.randi_range(0, 4)]
+		inventory.add_item(gear)
+		extra = gear
+	hud.show_notice(("VAULT / " if vault else "CACHE / SCROLL + ") + LOOT.item(extra).name.to_upper())
 
 func _drink_heal(amount: int) -> void:
 	player.heal(amount + int(player.progression.skills[player.Skill.REMEDY]))

@@ -1,6 +1,7 @@
 extends Node2D
 
 @export var entrance_id := 0
+var mountain := false
 var revealed := false
 var time := 0.0
 const INK := Color("#243440")
@@ -37,6 +38,18 @@ func _brick(x: int, y: int, w: int, h: int) -> void:
 	draw_rect(Rect2(x + w - 3, y + 3, 2, h - 4), Color("#425360"))
 
 func _draw() -> void:
+	if mountain:
+		for side in [-1, 1]:
+			for row in 5:
+				_brick(side * 23 - 7, -row * 6, 14, 7)
+		if revealed:
+			for row in 7:
+				var span := 17 - row
+				_brick(-span, 6 - row * 5, span * 2, 6)
+			for i in 4:
+				draw_rect(Rect2(-1-i*2,-39+i*2,3+i*4,2), RUNE)
+			draw_rect(Rect2(-2,-31,5,5), RUNE)
+		return
 	draw_rect(Rect2(-32, -4, 64, 12), Color("#274737a0"))
 	draw_rect(Rect2(-26, 6, 52, 4), Color("#274737a0"))
 	if revealed:

@@ -3,6 +3,10 @@ extends RefCounted
 const CATALOG := preload("res://world/island_catalog.gd")
 const GEO := preload("res://world/sector_geometry.gd")
 const COAST := preload("res://world/coast.gd")
+const MOUNTAINS := [
+	Vector2i(3,0), Vector2i(4,0), Vector2i(2,1), Vector2i(4,1),
+	Vector2i(3,2), Vector2i(5,2), Vector2i(5,4), Vector2i(5,6)
+]
 const SECRET_SECTORS := [
 	Vector2i(2, 0), Vector2i(5, 0), Vector2i(1, 1), Vector2i(3, 1),
 	Vector2i(0, 2), Vector2i(2, 2), Vector2i(4, 2), Vector2i(1, 3),
@@ -10,7 +14,7 @@ const SECRET_SECTORS := [
 	Vector2i(6, 2), Vector2i(8, 3), Vector2i(6, 3), Vector2i(7, 4),
 	Vector2i(4, 4), Vector2i(1, 5), Vector2i(3, 5), Vector2i(5, 5),
 	Vector2i(7, 5), Vector2i(2, 6), Vector2i(4, 6), Vector2i(6, 6),
-]
+] + MOUNTAINS
 
 static func generate(coord: Vector2i, layout: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -50,8 +54,38 @@ static func generate(coord: Vector2i, layout: Dictionary) -> Dictionary:
 				occupied.append(pos)
 	if coord != CATALOG.START and coord in SECRET_SECTORS:
 		secret = _find_site(rng, coord, layout, occupied, 150, 360)
-	return {"structures": structures, "secret": secret, "square": square,
+	# Place homes last so existing structures and revealed stairs stay put.
+	var well := Vector2.INF
+	if market:
+		if secret != Vector2.INF:
+			occupied.append(secret)
+		well = _hamlet(square, coord, layout, occupied)
+		if well != Vector2.INF:
+			structures.append({"kind": 4, "pos": well})
+			for side in [-1, 1]:
+				structures.append({"kind": 3, "pos": well + Vector2(90 * side, 0)})
+				villagers.append({"role": "baker" if side < 0 else "scribe", "pos": well + Vector2(90 * side, 56)})
+			villagers.append({"role": "fisher", "pos": well + Vector2(0, 100)})
+	return {"structures": structures, "secret": secret, "well": well, "square": square,
 		"villagers": villagers, "market": market}
+
+static func _hamlet(square: Vector2, coord: Vector2i, layout: Dictionary, occupied: Array[Vector2]) -> Vector2:
+	for radius in [195, 240, 286, 335, 390, 475, 540, 620]:
+		for i in 32:
+			var angle := TAU * (i + 4) / 32.0
+			var well: Vector2 = (square + Vector2.from_angle(angle) * radius).round()
+			var fits := true
+			for dx in [-90, 0, 90]:
+				for dy in [0, 48, 76, 100, 126]:
+					var pos: Vector2 = well + Vector2(dx, dy)
+					if not _valid(pos, coord, layout, occupied, 70):
+						fits = false
+						break
+				if not fits:
+					break
+			if fits:
+				return well
+	return Vector2.INF
 
 static func _find_site(rng: RandomNumberGenerator, coord: Vector2i, layout: Dictionary,
 		occupied: Array[Vector2], min_path: float, max_path: float) -> Vector2:

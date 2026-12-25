@@ -8,13 +8,14 @@ signal quest_requested(npc)
 const FONT: Font = preload("res://art/pixel.fnt")
 const PERSON := preload("res://village/person_art.gd")
 const CATALOG := preload("res://world/island_catalog.gd")
+const SITES := preload("res://world/points_of_interest.gd")
 const INK := Color("#172535")
 const PALE := Color("#f3efd5")
 const GOLD := Color("#f4ca80")
 const MUTED := Color("#a5c4ba")
 const EDGE := Color("#597571")
 const PANEL := Color("#203742")
-const TITLES := {"merchant": "Merchant", "smith": "Smith", "guide": "Guide"}
+const TITLES := {"baker":"Baker", "scribe":"Scribe", "fisher":"Fisher", "merchant": "Merchant", "smith": "Smith", "guide": "Guide"}
 const SERVICES := {"merchant": "buy", "smith": "craft"}
 
 var speaker
@@ -49,16 +50,32 @@ func _menu() -> void:
 		"smith":
 			_message = "Hear that ring? The forge is hot. Bring me the right parts and I can make them sing." if odd else "I make swords, armor and charms. Pick a pattern and I will show you what I need."
 			options = ["Craft gear", "How to equip?", "Quest", "Goodbye"]
+		"baker":
+			_message = "The oven is hot. If you smell smoke, that is the first batch." if odd else "Welcome to my kitchen. The loaves are resting. I wish I could say the same."
+			options = ["Local bread", "Our village", "Quest", "Goodbye"]
+		"scribe":
+			_message = "I write the letters here. Some have to travel farther than I can walk." if odd else "I keep a copy of every map in %s. The old ones have a lot more islands." % place
+			options = ["Old charts", "Our village", "Quest", "Goodbye"]
+		"fisher":
+			_message = "The one that got away was as big as this well. Ask anyone." if odd else "I used to fish for pearls. Now I fish for stories. Have a seat."
+			options = ["Pearl beds", "Our village", "Goodbye"]
 		"guide":
 			_message = "I chart the old paths of %s. Some lead deeper than my maps can show." % place if odd else "Welcome to %s. There are old stones here, and stories older still." % place
 			options = ["Hidden paths", "Find a market", "Quest", "Goodbye"]
+			if not speaker.delivery.is_empty():
+				_message = speaker.delivery
+				speaker.delivery = ""
 	queue_redraw()
 
 func _market_hint() -> String:
 	var id: int = speaker.location_id
 	var here := Vector2i(id % CATALOG.DIMENSIONS.x, id / CATALOG.DIMENSIONS.x)
 	if here in CATALOG.MARKETS:
-		return "You are in luck. The striped stall is the shop. The smith works by the hot coals."
+		var sites := SITES.generate(here, CATALOG.sector(here).layout)
+		var offset: Vector2 = sites.well - sites.square
+		var directions := ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"]
+		var side: String = directions[posmod(roundi(offset.angle() * 4.0 / PI), 8)]
+		return "Trade at the striped stall. Head %s to the two cottages. The baker and scribe need help." % side
 	var nearest: Vector2i = CATALOG.START
 	for site: Vector2i in CATALOG.MARKETS:
 		if here.distance_squared_to(site) < here.distance_squared_to(nearest):
@@ -74,6 +91,18 @@ func _ask(topic: String) -> void:
 	branch = topic
 	selected = 0
 	match topic:
+		"Our village":
+			_message = "We share the well. The baker lives on the left, the scribe on the right. Our fisher sits out front."
+			options = ["Back", "Goodbye"]
+		"Local bread":
+			_message = "I grind dry briar seeds for flour. The bread stays fresh for a week. The thorns take a little longer."
+			options = ["Back", "Goodbye"]
+		"Old charts":
+			_message = "The old stair signs look like three stones in a ring. Ask a guide to mark a search area on your map."
+			options = ["Back", "Goodbye"]
+		"Pearl beds":
+			_message = "Tide Pincers swallow pearls. Keep a little distance and wait for them to lunge before you go in."
+			options = ["Back", "Goodbye"]
 		"Hidden paths":
 			clue_requested.emit()
 			_message = hint

@@ -7,9 +7,11 @@ signal cast_requested(origin: Vector2, direction: Vector2)
 enum Species { SLIME, PROWLER, WISP, WARDEN, MOTH, BLOOM, CRAB, SHADE, EMBER_KNIGHT, REEF_TITAN, VEIL_QUEEN, SUNBREAKER, ABYSS_SENTINEL, STORM_ORACLE }
 const SPECIES_COUNT := 8
 const BASE_HP := [3, 4, 3, 7, 3, 5, 5, 4, 20, 24, 18, 46, 54, 40]
-# By level 20 every stat rank can be purchased. Stop scaling there so
-# endless XP cannot make late encounters impossible for a finished build.
-const LEVEL_CAP := 20
+const LEVEL_CAP := 36
+const FLANK_LEVEL := 6
+const LEAD_LEVEL := 12
+const REPOSITION_LEVEL := 20
+const TACTICS_LEVEL := 24
 const FIRST_LORD := Species.SUNBREAKER
 const TOTAL_SPECIES := 14
 const LORD := preload("res://enemies/dungeon_lord.gd")
@@ -53,8 +55,13 @@ func _ready() -> void:
 	flank_sign = 1.0 if int(position.x + position.y) % 2 == 0 else -1.0
 	add_to_group("enemies")
 
-func scale_to(hero_level: int) -> void:
-	var next := clampi(hero_level, 1, LEVEL_CAP)
+static func hp_at(species_id: int, rank: int) -> int:
+	var base: int = BASE_HP[species_id]
+	var growth := base * 0.045 + (0.13 if species_id < SPECIES_COUNT else 0.0)
+	return base + roundi((clampi(rank, 1, LEVEL_CAP) - 1) * growth)
+
+func scale_to(encounter_level: int) -> void:
+	var next := clampi(encounter_level, 1, LEVEL_CAP)
 	if level == next or health <= 0 or is_queued_for_deletion():
 		return
 	# Keep the exact pre-rounding fraction across successive class changes.
@@ -62,17 +69,23 @@ func scale_to(hero_level: int) -> void:
 	if health != _scaled_hp:
 		_remaining = float(health) / max_health
 	level = next
-	var base: int = BASE_HP[species]
-	var growth := 0.3 + base * 0.07 if species < SPECIES_COUNT else base * 0.075
-	max_health = base + roundi((level - 1) * growth)
+	max_health = hp_at(species, level)
 	health = max_health if _remaining >= 1.0 else clampi(roundi(_remaining * max_health), 1, max_health - 1)
 	# Avoid pushing a raging boss out of phase two on an odd HP total.
 	if species >= SPECIES_COUNT and _remaining <= 0.5:
 		health = mini(health, max_health / 2)
 	_scaled_hp = health
-	bolt_damage = 1 + int(level >= 10)
-	melee_damage = 2 + int(level >= 8) + int(level >= 18) if species >= SPECIES_COUNT else bolt_damage
+	bolt_damage = 1 + int(level >= 14)
+	melee_damage = 2 + int(level >= 12) + int(level >= 28) if species >= SPECIES_COUNT else bolt_damage
 	queue_redraw()
+
+# Aim once before the windup. A player can still dodge by changing direction.
+func anticipated_offset(offset: Vector2) -> Vector2:
+	if level < LEAD_LEVEL or not target is CharacterBody2D:
+		return offset
+	var lead := lerpf(0.10, 0.32, float(level - LEAD_LEVEL) / (LEVEL_CAP - LEAD_LEVEL))
+	var predicted: Vector2 = offset + (target.velocity * lead).limit_length(minf(36.0, offset.length() * 0.5))
+	return predicted if _can_see(global_position + predicted) else offset
 
 func _physics_process(delta: float) -> void:
 	age += delta
@@ -111,7 +124,7 @@ func _physics_process(delta: float) -> void:
 				elif distance <= 27 and attack_timer <= 0:
 					ai_state = "windup"
 					state_left = 0.5
-					aim_dir = toward
+					aim_dir = anticipated_offset(offset).normalized()
 				elif distance < 145 and distance > 15:
 					desired = toward * 43.0
 			Species.PROWLER:
@@ -133,10 +146,12 @@ func _physics_process(delta: float) -> void:
 				elif distance <= 30 and attack_timer <= 0:
 					ai_state = "windup"
 					state_left = 0.38
-					aim_dir = toward
+					aim_dir = anticipated_offset(offset).normalized()
 				elif distance < 240 and distance > 18:
 					var flank := target.global_position + toward.orthogonal() * flank_sign * 65.0
 					var goal := flank if distance > 75 else target.global_position
+					if level >= FLANK_LEVEL and distance > 75 and test_move(global_transform, global_position.direction_to(flank) * 24.0):
+						goal = target.global_position - toward.orthogonal() * flank_sign * 65.0
 					desired = _steer((goal - global_position).normalized(), 68.0)
 			Species.WISP:
 				if ai_state == "windup":
@@ -154,7 +169,7 @@ func _physics_process(delta: float) -> void:
 					if attack_timer <= 0 and _can_see(target.global_position):
 						ai_state = "windup"
 						state_left = 0.85
-						aim_dir = toward
+						aim_dir = anticipated_offset(offset).normalized()
 						desired = Vector2.ZERO
 			Species.WARDEN:
 				if ai_state == "windup":
@@ -173,10 +188,12 @@ func _physics_process(delta: float) -> void:
 						attack_timer = 1.5
 				elif distance < 220:
 					desired = _steer(toward, 32.0) if distance > 35 else Vector2.ZERO
+					if level >= FLANK_LEVEL and distance <= 35 and attack_timer > 0.4:
+						desired = _steer(-toward, 35.0)
 					if attack_timer <= 0 and distance >= 35 and distance < 125 and _can_see(target.global_position):
 						ai_state = "windup"
 						state_left = 0.9
-						aim_dir = toward
+						aim_dir = anticipated_offset(offset).normalized()
 						desired = Vector2.ZERO
 				_contact(distance, toward, 1.4)
 			Species.MOTH:
@@ -201,7 +218,7 @@ func _physics_process(delta: float) -> void:
 					if distance < 90 and attack_timer <= 0 and _can_see(target.global_position):
 						ai_state = "windup"
 						state_left = 0.65
-						aim_dir = toward
+						aim_dir = anticipated_offset(offset).normalized()
 			Species.BLOOM:
 				if ai_state == "windup":
 					if state_left <= 0:
@@ -216,7 +233,7 @@ func _physics_process(delta: float) -> void:
 				elif distance < 175 and attack_timer <= 0 and _can_see(target.global_position):
 					ai_state = "windup"
 					state_left = 1.1
-					aim_dir = toward
+					aim_dir = anticipated_offset(offset).normalized()
 			Species.CRAB:
 				if ai_state == "windup":
 					if state_left <= 0:
@@ -237,7 +254,7 @@ func _physics_process(delta: float) -> void:
 					if distance < 55 and attack_timer <= 0:
 						ai_state = "windup"
 						state_left = 0.65
-						aim_dir = toward
+						aim_dir = anticipated_offset(offset).normalized()
 					else:
 						desired = _steer((toward * 0.6 + toward.orthogonal() * flank_sign).normalized(), 58.0)
 			Species.SHADE:
@@ -261,6 +278,10 @@ func _physics_process(delta: float) -> void:
 					else:
 						desired = _steer(toward, 38.0)
 				_contact(distance, toward, 1.5)
+		# Veterans disengage between attacks instead of idling at sword range.
+		if level >= REPOSITION_LEVEL and ai_state == "recover" and state_left > 0.15 and distance < 95:
+			if species in [Species.PROWLER, Species.MOTH, Species.CRAB, Species.SHADE, Species.VEIL_QUEEN]:
+				desired = _steer((-toward + toward.orthogonal() * flank_sign).normalized(), 44.0)
 	velocity = desired + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 420.0 * delta)
 	move_and_slide()
@@ -310,7 +331,7 @@ func _boss_motion(distance: float, toward: Vector2) -> Vector2:
 				ai_state = "hunt"
 				attack_timer = 0.18 if enraged else 0.55
 			return Vector2.ZERO
-	if distance > 205.0:
+	if distance > (265.0 if level >= REPOSITION_LEVEL else 205.0):
 		return Vector2.ZERO
 	var reach := 122.0
 	var delay := 0.84
@@ -322,7 +343,7 @@ func _boss_motion(distance: float, toward: Vector2) -> Vector2:
 		delay = 0.92
 	if distance <= reach and attack_timer <= 0.0 and _can_see(target.global_position):
 		ai_state = "windup"
-		aim_dir = toward if not toward.is_zero_approx() else Vector2.DOWN
+		aim_dir = anticipated_offset(toward * distance).normalized() if not toward.is_zero_approx() else Vector2.DOWN
 		windup_time = delay * (0.78 if enraged else 1.0)
 		state_left = windup_time
 		if species == Species.VEIL_QUEEN:
@@ -370,6 +391,8 @@ func take_damage(amount: int, direction: Vector2 = Vector2.ZERO) -> void:
 	damaged.emit()
 	hurt_timer = 0.16
 	knockback = direction.normalized() * (65.0 if species == Species.WARDEN else 105.0)
+	if level >= FLANK_LEVEL and species in [Species.PROWLER, Species.MOTH, Species.WISP, Species.CRAB, Species.SHADE]:
+		flank_sign *= -1.0
 	if species >= SPECIES_COUNT:
 		# Do not displace a boss after it has marked an attack on the ground.
 		knockback = Vector2.ZERO

@@ -35,29 +35,36 @@ func motion(n, distance: float, toward: Vector2) -> Vector2:
 	n.ai_state = "windup"
 	n.windup_time = 0.88 if rage else 1.1
 	n.state_left = n.windup_time
-	n.aim_dir = toward if not toward.is_zero_approx() else Vector2.DOWN
+	var predicted: Vector2 = n.anticipated_offset(toward * distance)
+	n.aim_dir = predicted.normalized() if not toward.is_zero_approx() else Vector2.DOWN
 	n.fan_angles.clear()
 	center = Vector2.ZERO
 	inner = 0
 	outer = 0
+	# On the hardest floors choose attacks based on the hero's position.
+	# The next two turns still follow the standard rotation.
+	var adapt: bool = n.level >= n.TACTICS_LEVEL and turn % 3 == 0
 	match index:
 		0: # Sunbreaker marks a strike, then sweeps around itself.
-			outer = 47 if turn % 2 == 0 else 76
-			if turn % 2 == 0:
-				center = (toward * distance).round()
+			var sweep := distance < 65 if adapt else turn % 2 == 1
+			outer = 76 if sweep else 47
+			if not sweep:
+				center = predicted.round()
 			if rage:
 				n.fan_angles.assign([-0.65, 0.65])
 		1: # Sentinel alternates an outer ring with a close blast.
-			outer = 163 if turn % 2 == 0 else 65
-			inner = 53 if turn % 2 == 0 else 0
+			var ring := distance >= 56 if adapt else turn % 2 == 0
+			outer = 163 if ring else 65
+			inner = 53 if ring else 0
 			if rage:
 				for i in 6:
 					n.fan_angles.append(i * TAU / 6.0)
 		2: # Oracle alternates a fan and a targeted storm.
-			if turn % 2 == 0:
+			var fan := distance < 155 if adapt else turn % 2 == 0
+			if fan:
 				n.fan_angles.assign([-0.9, -0.45, 0.0, 0.45, 0.9])
 			else:
-				center = (toward * distance).round()
+				center = predicted.round()
 				outer = 52
 			if rage:
 				n.fan_angles.append(-0.2)

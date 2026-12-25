@@ -21,7 +21,7 @@ func _capture() -> void:
 	var show_attack := "--attack" in OS.get_cmdline_user_args()
 	var showcase := "--showcase" in OS.get_cmdline_user_args()
 	var special := ""
-	for option in ["mastery", "guard", "archer", "alchemy", "lord", "entrance", "depth-map", "dialogue", "shop", "workshop", "gear", "outfit", "skills", "stats", "quests", "offer", "boss"]:
+	for option in ["bar", "mastery", "guard", "archer", "alchemy", "lord", "entrance", "depth-map", "dialogue", "shop", "workshop", "gear", "outfit", "skills", "stats", "quests", "offer", "boss"]:
 		if "--" + option in OS.get_cmdline_user_args():
 			special = option
 	if special == "mastery":
@@ -30,6 +30,13 @@ func _capture() -> void:
 			scene.player.progression.learn_mastery(index)
 		scene.character_panel.open_class(scene.player)
 		scene.character_panel.handle_key(KEY_DOWN)
+	elif special == "bar":
+		scene.player.progression.award(500)
+		for index in [0, 3, 12]:
+			scene.player.progression.learn(index)
+		scene.player.progression.art_cooldown = 3.0
+		scene.player.progression.cooldowns[0] = 1.7
+		scene.player.progression.dispel_cd = 4.5
 	elif special == "lord":
 		scene._enter_dungeon(42)
 		scene.dungeon._build_floor(3)

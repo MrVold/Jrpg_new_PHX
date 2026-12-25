@@ -3,6 +3,8 @@ extends Control
 const FONT: Font = preload("res://art/pixel.fnt")
 const CATALOG := preload("res://world/island_catalog.gd")
 const COAST := preload("res://world/coast.gd")
+const DANGER := preload("res://world/danger.gd")
+const POI := preload("res://world/points_of_interest.gd")
 const DEPTHS := preload("res://dungeons/dungeon.gd")
 const MONSTER := preload("res://enemies/enemy.gd")
 const LOOT := preload("res://loot/loot_catalog.gd")
@@ -148,7 +150,7 @@ func _text(at: Vector2, value: String, tint: Color, font_size: int = 8) -> void:
 func _draw() -> void:
 	_box(Rect2(7, 7, 210, 43))
 	draw_rect(Rect2(10, 11, 2, 34), GOLD)
-	var heading := "%s  B%d/%d" % [dungeon_name, dungeon_level, dungeon_total] if dungeon_mode else zone_name.to_upper()
+	var heading := "%s  %s%d/%d" % [dungeon_name, "F" if zone_coord in POI.MOUNTAINS else "B", dungeon_level, dungeon_total] if dungeon_mode else zone_name.to_upper()
 	_text(Vector2(17, 23), heading, PALE)
 	_text(Vector2(17, 42), "HP", MUTED)
 	var step := mini(13, 118 / max_hp)
@@ -163,16 +165,9 @@ func _draw() -> void:
 		_text(Vector2(169, 23), "LV %d" % p.level, GOLD)
 		draw_rect(Rect2(15, 45, 193, 3), INK)
 		draw_rect(Rect2(15, 45, floor(193.0 * p.xp / p.next_xp()), 3), aqua)
-		var x := 8
-		var timers := [hero.art_left, p.cooldowns[0], p.cooldowns[1], p.cooldowns[2], p.dispel_cd]
-		for i in timers.size():
-			if timers[i] <= 0:
-				continue
-			var label := "%s %dS" % [["ART", "SPIN", "DASH", "REVIVE", "DISPEL"][i], ceili(timers[i])]
-			var width := label.length() * 6 + 12
-			_box(Rect2(x, 52, width, 16))
-			_text(Vector2(x + 6, 64), label, MUTED)
-			x += width + 2
+		if p.cooldowns[2] > 0:
+			_box(Rect2(7, 52, 94, 16))
+			_text(Vector2(14, 64), "REVIVE %dS" % ceili(p.cooldowns[2]), MUTED)
 		if not hero.shield.is_empty():
 			_box(Rect2(7, 211, 93, 19))
 			_text(Vector2(14, 224), "GUARD %d/%d" % [int(hero.guard), hero.shield.guard], GOLD if hero.blocking else aqua)
@@ -185,8 +180,8 @@ func _draw() -> void:
 		_draw_minimap()
 	if tip_left > 0 and not tips_paused and not map_open:
 		var left := 240 - tip.length() * 3
-		_box(Rect2(left - 9, 239, tip.length() * 6 + 18, 21))
-		_text(Vector2(left, 253), tip, PALE)
+		_box(Rect2(left - 9, 184, tip.length() * 6 + 18, 21))
+		_text(Vector2(left, 198), tip, PALE)
 	if not prompt.is_empty() and not dungeon_mode and not map_open:
 		var w := prompt.length() * 6 + 20
 		_box(Rect2(240 - w / 2.0, 210, w, 19))
@@ -235,7 +230,7 @@ func _draw_minimap() -> void:
 
 func _draw_dungeon_minimap() -> void:
 	_box(Rect2(377, 7, 96, 77))
-	_text(Vector2(384, 19), "DEPTH MAP", GOLD)
+	_text(Vector2(384, 19), "TRAIL MAP" if zone_coord in POI.MOUNTAINS else "DEPTH MAP", GOLD)
 	var area := Rect2(384, 24, 82, 54)
 	draw_rect(area, Color("#40515b"))
 	var scale := area.size / Vector2(960, 640)
@@ -270,6 +265,8 @@ func _draw_atlas_frame() -> void:
 		if not data.is_empty():
 			var status := "CURRENT" if atlas.selected == zone_coord else "VISITED" if visited.has(atlas.selected) else "UNEXPLORED"
 			_text(Vector2(13, 253), "%s / %s" % [str(data.name).to_upper(), status], GOLD)
+			var rank := DANGER.base_level(atlas.selected)
+			_text(Vector2(234, 253), "LV %d-%d" % [maxi(1,rank-1), rank+1], MUTED)
 			if atlas.selected != zone_coord and atlas.selected in CATALOG.MARKETS and visited.has(atlas.selected):
 				_text(Vector2(336, 253), "T TRAVEL TO MARKET", GOLD)
 			elif atlas.selected in CATALOG.MARKETS:
@@ -278,7 +275,7 @@ func _draw_atlas_frame() -> void:
 		var species := DEPTHS.boss_species(CATALOG.location_id(atlas.selected))
 		var boss: String = MONSTER.BOSS_NAMES[species - MONSTER.SPECIES_COUNT]
 		var item := LOOT.item(LOOT.class_reward(hero.class_id, species))
-		_text(Vector2(13, 265), "B3 / %s / %s" % [boss, item.name.to_upper()], Color("#c4abff"))
+		_text(Vector2(13, 265), "%s / %s / %s" % ["SUMMIT" if atlas.selected in POI.MOUNTAINS else "B3", boss, item.name.to_upper()], Color("#c4abff"))
 		_text(Vector2(411, 265), "M CLOSE", PALE)
 	else:
 		_text(Vector2(13, 265), "DRAG PAN   WHEEL / + - ZOOM   HOME RESET   M CLOSE", PALE)

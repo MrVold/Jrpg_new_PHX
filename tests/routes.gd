@@ -64,6 +64,12 @@ func _run() -> void:
 			for npc in world.villagers:
 				_check(origin, npc.position + Vector2(0, 26), "%s %s" % [coord, npc.role])
 				npcs += 1
+			if world.poi_data.market:
+				if world.poi_data.well == Vector2.INF:
+					printerr("No settlement ", coord)
+					failures += 1
+				else:
+					_check(origin, world.poi_data.well + Vector2(0, 26), "%s lost object" % coord)
 			if world.entrance:
 				_check(origin, world.entrance.position + Vector2(0, 26), "%s entrance" % coord)
 				sites += 1
@@ -81,7 +87,7 @@ func _run() -> void:
 	world.queue_free()
 	await process_frame
 	await process_frame
-	if npcs != 81 or sites != 24 or paths != 373:
+	if npcs != 126 or sites != 32 or paths != 473:
 		failures += 1
 	print("Routes: %d NPCs, %d entrances, %d paths, %d failures" % [npcs, sites, paths, failures])
 	quit(0 if failures == 0 else 1)

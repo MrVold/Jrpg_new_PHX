@@ -55,10 +55,10 @@ func _run() -> void:
 	var enemies = get_nodes_in_group("enemies")
 	for i in 3:
 		enemies[i].take_damage(100)
-	check(guide.quest_mark == "?" and p.xp == 42, "Kill XP and progress")
+	check(guide.quest_mark == "?" and p.xp == 43, "Kill XP and progress")
 	for k in [KEY_E, KEY_S, KEY_S, KEY_E, KEY_E]:
 		press(k)
-	check(p.level == 2 and p.xp == 12 and bag.gold == 118 and bag.count("healing_draught") == 3, "Reward and level up")
+	check(p.level == 2 and p.xp == 13 and bag.gold == 118 and bag.count("healing_draught") == 3, "Reward and level up")
 	check(not quests.claim(guide, bag) and not quests.accept(guide), "No duplicate rewards")
 	bag.add_item("slime_gel", 2)
 	check(merchant.quest_mark == "?" and quests.claim(merchant, bag) and not bag.count("slime_gel"), "Turn in delivery")

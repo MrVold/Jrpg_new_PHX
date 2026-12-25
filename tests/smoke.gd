@@ -40,7 +40,7 @@ func _run() -> void:
 			if not CATALOG.contains(coord + side):
 				var edge := COAST.edge_point(side, 500 if side.x != 0 else 800, 0)
 				check(COAST.is_coastal(edge, coord), "Ocean boundary")
-	check(biomes.size() == 12 and secrets == 24, "Biomes and secret sites")
+	check(biomes.size() == 12 and secrets == 32, "Biomes and secret sites")
 
 	var scene = load("res://world/main.tscn").instantiate()
 	root.add_child(scene)

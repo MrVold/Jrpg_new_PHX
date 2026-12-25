@@ -5,6 +5,7 @@ const SLOT := preload("res://saves/save_slot.gd")
 const CATALOG := preload("res://world/island_catalog.gd")
 const DUNGEON_POS := Vector2(491.25, 319.5)
 const SURFACE_POS := Vector2(1280.5, 1031.75)
+var exit_stacks: Dictionary
 var failures := 0
 var base := ""
 var game
@@ -123,6 +124,7 @@ func _prepare() -> void:
 	hero.position += Vector2(3.5, 4)
 	# Change more data after autosave so the test can distinguish the exit save.
 	world.inventory.add_item("tide_pearl", 6)
+	exit_stacks = world.inventory.stacks.duplicate()
 
 func _check_dungeon() -> void:
 	check(game.menu.page == "title" and game.menu.selected == 0, "Continue after process restart")
@@ -134,7 +136,7 @@ func _check_dungeon() -> void:
 	check(hero.position == DUNGEON_POS + Vector2(3.5, 4) and hero.facing == Vector2.UP, "Exact underground position")
 	check(hero.health == 5 and hero.max_health == 9 and hero.speed_bonus == 10, "Health and gear effects")
 	check(bag.equipped_weapon == "frost_edge" and bag.equipped_armor == "sun_guard" and bag.equipped_accessory == "wind_pin", "Equipment slots")
-	check(bag.count("tide_pearl") == 6 and bag.count("reed_saber") == 2 and bag.count("slime_gel") == 13 and bag.gold == 96, "Exit snapshot has all items")
+	check(bag.stacks == exit_stacks and bag.count("tide_pearl") >= 6 and bag.count("reed_saber") == 2 and bag.count("slime_gel") == 13 and bag.gold == 96, "Exit snapshot has all items")
 	check(world.dungeon.treasure_claimed and bag.count("deep_sigil") == 1, "Claimed cache")
 	check(get_nodes_in_group("drops").size() == 1 and get_nodes_in_group("enemies").size() == 6, "Dungeon encounters retained")
 	check(get_nodes_in_group("enemies")[0].health == get_nodes_in_group("enemies")[0].max_health - 1, "Damage retained")

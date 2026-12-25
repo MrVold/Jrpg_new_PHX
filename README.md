@@ -25,10 +25,11 @@ One local slot alternates between `user://moonveil.sav` and `user://moonveil.bak
 3. At the forge on the right, choose **Craft gear**. For a sword class, make the Reed Saber, Moss Mail and Wind Pin. Other classes can skip the saber. Open the bag with **I** and equip each item using **Enter**.
 4. Walk east past the smith. Approach the glowing stones just southeast of the square and press **E** at the stairs. Press **M** underground to see the current floor.
 5. The western stairs lead back up. The eastern stairs lead down, then out from the third floor. Look for the chest near the last exit and press **E** to collect its contents.
+6. On each dungeon floor or mountain stage, look for violet marks on the north or south wall. Press **E** there for a hidden vault. Either stair returns to the same floor with fresh enemies. Amber plates warn of spikes. Each chest pays out once, with supplies, a tonic and gear or a relic. Mountain chests always include class gear.
 
 ## Equipment and combat classes
 
-Choose one of seven classes before starting. **V** uses the signature move from level one. Press **L** to open [Class Arts](docs/mastery.png). Every class has three paths of three upgrades. You get one mastery point at level one and another each level through level nine.
+Choose one of seven classes before starting. **V** uses the signature move from level one. The bottom bar adds **F** Cyclone, **R** Dash and **G** Dispel as you learn them. Rings fill clockwise, then the skill icon returns. Press **L** to open [Class Arts](docs/mastery.png). Every class has three paths of three upgrades. You get one mastery point at level one and another each level through level nine.
 
 | Class | Signature move | Mastery paths |
 | --- | --- | --- |
@@ -54,7 +55,7 @@ Use **H** for a healing draught. Might adds 2 damage and Haste adds 30 speed for
 
 Talk to Daya in Moonveil Meadow with **E**, select **Quest**, then accept [Trail Watch](docs/offer.png). Defeat three enemies and return to Daya to collect gold, XP and a healing draught. The starting merchant accepts two Slime Gels and the smith wants a mini-boss defeated. A gold ! marks an offer and a green ? means you can turn it in.
 
-Each of the 81 villagers offers one job drawn from 18 quest designs. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
+Of 126 residents, 111 offer work. Fishers share local stories without offering quests. In each of the 15 market hamlets, help a baker recover an object by walking up to the well or carry a scribe’s letter to a named guide in a nearby sector. Talk to the guide, then return to the scribe. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
 
 Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and fifteen skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
 
@@ -78,7 +79,7 @@ Each class has a swift weapon, class armor and a heavy weapon. All 21 pieces can
 
 Open **Q** then **B** for [Island Milestones](docs/milestones.png). Press **E** to claim a completed goal. Visiting four sectors earns a Class Scroll.
 
-Enemies scale with the active class through level 20. Normal attacks and enemy bolts gain one damage at level 10. Heavy boss strikes gain damage at levels 8 and 18. Health scales gradually, and changing classes preserves enemies' remaining health percentage.
+The atlas shows the ordinary monster level range. Moonveil Meadow starts at levels 1–2. Each sector of distance from the center adds three levels, with extra danger on deeper floors and mountain trails. Mini-bosses gain 5–7 levels and final bosses gain 9–11, capped at 36. Leveling up or changing class leaves enemy levels unchanged. Veterans flank, lead moving targets and reposition after attacking. High-level bosses adapt to your distance. Ordinary attacks and bolts gain one damage at level 14. Heavy attacks gain one at levels 12 and 28.
 
 ## Settings
 
@@ -113,7 +114,7 @@ See the [gameplay review](docs/gameplay-review.md) for design comparisons and ou
 
 ## World and progression
 
-The island has 51 connected sectors, 15 market towns, 81 NPCs and 24 secret entrances. Each sector has a guide by its main landmark. Orange roofs on the atlas mark markets with merchants and smiths. Discovered stairs are purple. On the minimap, gold marks the hero, turquoise marks NPCs and pink marks monsters.
+The island has 51 connected sectors, 15 market towns, 126 NPCs, 24 hidden dungeons and 8 hidden mountain ascents. Each sector has a guide by its main landmark. Orange roofs on the atlas mark markets with merchants and smiths. Discovered stairs are purple. On the minimap, gold marks the hero, turquoise marks NPCs and pink marks monsters.
 
 Weapons increase attack damage. Armor raises maximum health. Use a draught to fill the extra capacity. Accessories increase movement speed. The workshop previews each outfit and lists required ingredients. Select an incomplete recipe and press Enter to find the source of a missing material.
 

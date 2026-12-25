@@ -86,9 +86,10 @@ func _test():
 	assert(bag.count("class_scroll") == 1 and world.milestones == [0])
 	await snap("milestones")
 	press(KEY_Q)
-	world.player.progression.award(2000)
 	var mob = get_nodes_in_group("enemies")[0]
-	assert(mob.level == world.player.progression.level)
+	var rank: int = mob.level
+	world.player.progression.award(2000)
+	assert(mob.level == rank and rank == world.DANGER.level_for(world.zone, mob.species, 0))
 	mob.take_damage(1)
 	var hp: int = mob.health
 	var current := SAVE.capture(world)
@@ -116,7 +117,7 @@ func _test():
 	world.player.position = world.entrance.position
 	world._enter_dungeon(world.entrance.entrance_id, 3)
 	var boss = get_nodes_in_group("enemies").back()
-	assert(boss.level == world.player.progression.level)
+	assert(boss.level == world.DANGER.level_for(world.zone, boss.species, 6, 3))
 	boss.take_damage(999)
 	assert(get_nodes_in_group("drops")[0].item_id == LOOT.class_reward(0, boss.species))
 	assert(SAVE.valid(SAVE.capture(world)))

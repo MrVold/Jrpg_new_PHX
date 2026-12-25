@@ -26,7 +26,7 @@ func _run() -> void:
 	await physics_frame
 	var hero = world.player
 	var bag = world.inventory
-	check(world.villagers.size() == 3, "Starting market")
+	check(world.villagers.size() == 6, "Starting market")
 	press(KEY_E)
 	check(world.in_dialogue and not hero.is_physics_processing(), "Guide and combat pause")
 	press(KEY_E)
