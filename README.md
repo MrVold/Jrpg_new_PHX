@@ -16,7 +16,7 @@ One local slot alternates between `user://moonveil.sav` and `user://moonveil.bak
 
 ![Moonveil Meadow](docs/preview.png)
 
-[Island atlas](docs/world-map.png) · [Atlas detail](docs/world-map-zoom.png) · [Dialogue](docs/dialogue.png) · [Trading](docs/shop.png) · [Workshop](docs/workshop.png) · [Outfits](docs/outfits.png) · [Secret stairs](docs/entrance.png) · [Dungeon](docs/dungeon.png) · [Floor map](docs/depth-map.png)
+[Island atlas](docs/world-map.png) | [Atlas detail](docs/world-map-zoom.png) | [Dialogue](docs/dialogue.png) | [Trading](docs/shop.png) | [Workshop](docs/workshop.png) | [Outfits](docs/outfits.png) | [Secret stairs](docs/entrance.png) | [Dungeon](docs/dungeon.png) | [Floor map](docs/depth-map.png)
 
 ## Your first visit
 
@@ -55,7 +55,7 @@ Use **H** for a healing draught. Might adds 2 damage and Haste adds 30 speed for
 
 Talk to Daya in Moonveil Meadow with **E**, select **Quest**, then accept [Trail Watch](docs/offer.png). Defeat three enemies and return to Daya to collect gold, XP and a healing draught. The starting merchant accepts two Slime Gels and the smith wants a mini-boss defeated. A gold ! marks an offer and a green ? means you can turn it in.
 
-Of 126 residents, 111 offer work. Fishers share local stories without offering quests. In each of the 15 market hamlets, help a baker recover an object by walking up to the well or carry a scribe’s letter to a named guide in a nearby sector. Talk to the guide, then return to the scribe. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
+Of 126 residents, 111 offer work. Fishers share local stories without offering quests. In each of the 15 market hamlets, help a baker recover an object by walking up to the well or carry a scribe's letter to a named guide in a nearby sector. Talk to the guide, then return to the scribe. Open the [journal](docs/quests.png) with **Q** to find the giver, location and remaining objective. Only kills after acceptance count. Deliveries use your current inventory and consume the requested items when you claim the reward.
 
 Your first level takes 60 XP. Each following level takes 40 more XP than the last. Earn one [stat](docs/stats.png) point and one [skill](docs/skills.png) point per level until all 19 stat ranks and fifteen skills are funded. Choices are permanent. Power raises attack, Vigor adds health and Haste increases speed. Learn each path from top to bottom.
 
@@ -79,7 +79,7 @@ Each class has a swift weapon, class armor and a heavy weapon. All 21 pieces can
 
 Open **Q** then **B** for [Island Milestones](docs/milestones.png). Press **E** to claim a completed goal. Visiting four sectors earns a Class Scroll.
 
-The atlas shows the ordinary monster level range. Moonveil Meadow starts at levels 1–2. Each sector of distance from the center adds three levels, with extra danger on deeper floors and mountain trails. Mini-bosses gain 5–7 levels and final bosses gain 9–11, capped at 36. Leveling up or changing class leaves enemy levels unchanged. Veterans flank, lead moving targets and reposition after attacking. High-level bosses adapt to your distance. Ordinary attacks and bolts gain one damage at level 14. Heavy attacks gain one at levels 12 and 28.
+The atlas shows the ordinary monster level range. Moonveil Meadow starts at levels 1-2. Each sector of distance from the center adds three levels, with extra danger on deeper floors and mountain trails. Mini-bosses gain 5-7 levels and final bosses gain 9-11, capped at 36. Leveling up or changing class leaves enemy levels unchanged. Veterans flank, lead moving targets and reposition after attacking. High-level bosses adapt to your distance. Ordinary attacks and bolts gain one damage at level 14. Heavy attacks gain one at levels 12 and 28.
 
 ## Settings
 
@@ -153,6 +153,7 @@ godot --headless --path . --script res://tests/economy_smoke.gd
 godot --headless --path . --script res://village/smoke.gd
 godot --headless --path . --script res://tests/journey.gd
 godot --headless --path . --script res://tests/routes.gd
+godot --headless --path . --script res://tests/terrain_streaming.gd
 godot --headless --path . --script res://tests/persistence.gd
 ```
 
@@ -175,6 +176,12 @@ Previews go in `.godot/`. Other flags include `--skills`, `--stats`, `--offer`, 
 
 Keep the item IDs in `loot/loot_catalog.gd` stable for save compatibility. Replace equipment drawing in `player/loadout_art.gd` for the hero, inventory and title screen. Inventory icons live in `loot/item_icon.gd`. Boss drawing lives in `enemies/dungeon_lord.gd` and `enemies/boss_art.gd`. Keep the windup timing and damage areas aligned with the new animations.
 
+## Performance notes
+
+- `world/island_catalog.gd` loads the current terrain and its neighbors. Call `CATALOG.terrain(coord)` for the texture. `CATALOG.sector(coord)` returns shared data, so treat it as read-only.
+- `effects/on_screen.gd` skips redraws of animated nodes far from the view. Their simulation keeps running.
+- `docs/.gdignore` keeps screenshots out of the import cache. `export_presets.cfg` leaves tests, tools and docs out of the exported game.
+
 ## Regenerate assets
 
 Run the generators with Python 3, then reopen Godot to import the results.
@@ -189,3 +196,9 @@ python tools/generate_audio.py
 ```
 
 To rebuild selected terrain, pass layout names such as `python tools/generate_island.py grove dunes`.
+
+The generators write compact palette PNG files. After adding art from another editor, repack it with a pixel-by-pixel check. Install `zopfli` first for slightly smaller files.
+
+```sh
+python tools/pack_png.py art docs
+```
