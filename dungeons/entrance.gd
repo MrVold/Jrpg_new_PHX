@@ -1,5 +1,6 @@
 extends Node2D
 
+const ON_SCREEN := preload("res://effects/on_screen.gd")
 @export var entrance_id := 0
 var mountain := false
 var revealed := false
@@ -29,7 +30,8 @@ func can_enter(position_in_world: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	time += delta
-	queue_redraw()
+	if ON_SCREEN.near_view(self):
+		queue_redraw()
 
 func _brick(x: int, y: int, w: int, h: int) -> void:
 	draw_rect(Rect2(x, y, w, h), INK)
